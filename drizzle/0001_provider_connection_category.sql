@@ -1,0 +1,2 @@
+DROP INDEX "provider_connections_org_provider_idx";--> statement-breakpoint
+CREATE UNIQUE INDEX "provider_connections_org_category_provider_idx" ON "provider_connections" USING btree ("organisation_id","category","provider");
