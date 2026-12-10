@@ -16,6 +16,7 @@ import {
   threads,
 } from "@/lib/db/schema";
 import { brandContext } from "./session";
+import { substantiatedClaims } from "./brand";
 import { researchCompanyRecord, scoreCompany } from "./enrichment";
 import { draftReply } from "@/lib/ai/replies";
 import { raiseAutomationEvent } from "@/lib/automation";
@@ -161,7 +162,10 @@ export async function runSalesAgent(options: {
   let executed = 0;
 
   try {
-    const brand = await brandContext(options.organisationId);
+    const [brand, usableClaims] = await Promise.all([
+      brandContext(options.organisationId),
+      substantiatedClaims(options.organisationId),
+    ]);
     await log(
       runId,
       transcript,
@@ -404,7 +408,8 @@ export async function runSalesAgent(options: {
         seller: {
           companyName: brand.profile?.companyName ?? "our company",
           senderName: brand.profile?.companyName ?? "the team",
-          approvedClaims: brand.profile?.approvedClaims ?? [],
+          // Substantiated claims only, for the same reason as outreach.
+          approvedClaims: usableClaims,
           prohibitedClaims: brand.profile?.prohibitedClaims ?? [],
         },
         service: quotableService

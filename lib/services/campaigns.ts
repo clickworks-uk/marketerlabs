@@ -19,6 +19,7 @@ import {
 import { assessCampaign, isSuppressed, settingsFor } from "@/lib/compliance";
 import * as credits from "@/lib/credits";
 import { brandContext } from "./session";
+import { substantiatedClaims } from "./brand";
 import { writeOutreach, type OutreachContext, type WritingStyle } from "@/lib/ai/outreach";
 import { setCampaignStatus } from "@/lib/outbound/engine";
 
@@ -72,13 +73,14 @@ export async function generateSequence(options: {
   sampleCompanyId?: string;
 }): Promise<{ stepsCreated: number; engine: string; guardrails: { check: string; passed: boolean; detail: string }[] }> {
   const db = await getDb();
-  const [campaignRows, brand] = await Promise.all([
+  const [campaignRows, brand, usableClaims] = await Promise.all([
     db
       .select()
       .from(campaigns)
       .where(and(eq(campaigns.organisationId, options.organisationId), eq(campaigns.id, options.campaignId)))
       .limit(1),
     brandContext(options.organisationId),
+    substantiatedClaims(options.organisationId),
   ]);
 
   const campaign = campaignRows[0];
@@ -147,7 +149,11 @@ export async function generateSequence(options: {
       summary: brand.profile?.summary,
       positioning: brand.profile?.positioning,
       toneOfVoice: brand.profile?.toneOfVoice,
-      approvedClaims: brand.profile?.approvedClaims ?? [],
+      // Only claims with evidence on file reach the writer. A claim the
+      // organisation has typed in but not substantiated is deliberately
+      // withheld: an objective claim needs evidence before it is made, and
+      // a cold email is the worst place to discover you had none.
+      approvedClaims: usableClaims,
       prohibitedClaims: brand.profile?.prohibitedClaims ?? [],
     },
     service: service

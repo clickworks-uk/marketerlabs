@@ -66,7 +66,16 @@ export const brandProfiles = pgTable("brand_profiles", {
   /** Short description of what the business actually does. */
   summary: text("summary"),
   toneOfVoice: text("tone_of_voice"),
-  /** Claims the organisation has authorised for use in outbound copy. */
+  /** Who the business sells to, in its own words. */
+  audience: text("audience"),
+  /** One paragraph the organisation is happy to see quoted verbatim. */
+  boilerplate: text("boilerplate"),
+  /**
+   * Free-text claims, kept for organisations that have not moved to the
+   * claims library. Substantiated claims from `brand_claims` are what the
+   * outreach writer actually receives; these are a fallback and are reported
+   * in the UI as unsubstantiated.
+   */
   approvedClaims: jsonb("approved_claims").$type<string[]>().notNull().default([]),
   /** Things the AI must never say (competitor names, guarantees, etc). */
   prohibitedClaims: jsonb("prohibited_claims").$type<string[]>().notNull().default([]),

@@ -17,8 +17,10 @@
     "check:search": "tsx scripts/check-search.ts",
     "check:credits": "tsx scripts/check-credits.ts",
     "check:compliance": "tsx scripts/check-compliance.ts",
-    "check": "npm run typecheck && npm run lint && npm run check:search && npm run check:classifier && npm run check:availability && npm run check:credits && npm run check:compliance",
-    "check:availability": "tsx scripts/check-availability.ts"
+    "check": "npm run typecheck && npm run lint && npm run check:search && npm run check:classifier && npm run check:availability && npm run check:credits && npm run check:compliance && npm run check:brand",
+    "check:availability": "tsx scripts/check-availability.ts",
+    "check:brand": "tsx scripts/check-brand.ts",
+    "db:seed:brand": "tsx scripts/seed-brand.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

@@ -5,11 +5,12 @@ find the right businesses, research them, prepare personalised outreach, run
 compliant campaigns, work the replies, and measure the opportunities that come
 out of it.
 
-This repository is the **Lead Intelligence department**. It is built to sit
-alongside the rest of Marketer Labs — Brand Intelligence, the Marketing
-Director, Competitor Intelligence, Revenue Intelligence, the Agency Command
-Centre and the Automation Centre — and already exposes the integration points
-each of those needs.
+Two departments are built: **Brand Intelligence**, which decides what the
+platform is allowed to say, and **Lead Intelligence**, which does the
+prospecting and outbound. They are built to sit alongside the rest of Marketer
+Labs — the Marketing Director, Revenue Intelligence, the Agency Command Centre
+and the Automation Centre — and already expose the integration points each of
+those needs.
 
 ---
 
@@ -20,7 +21,7 @@ npm install
 ```
 
 ```bash
-npm run setup
+npm run setup && npm run db:seed:brand
 ```
 
 ```bash
@@ -62,6 +63,21 @@ prospects.
 ---
 
 ## What is here
+
+### Brand
+- **Brand Profile** — identity, positioning, audience and ideal customer
+  profile. Everything the AI writes is grounded here and may not exceed it.
+- **Messaging** — the few pillars you always want to land, each paired with
+  the evidence that makes it land.
+- **Claims** — every claim your marketing makes, with its substantiation.
+  Only claims with evidence on file reach the outreach writer.
+- **Voice** — how your business actually writes, measured from your own words.
+- **Brand Audit** — reads your own website and reports where it and your
+  profile disagree.
+- **Competitors** — your read of the market, marked as yours.
+- **Consistency Check** — paste any copy and see what it claims without
+  evidence, what it says that you have forbidden, and how far it sits from
+  how you write.
 
 ### Lead generation
 - **Lead Finder** — plain-English prospecting compiled into structured filters,
@@ -138,6 +154,26 @@ remainder of the reservation is released when the job ends. A record that comes
 back "not found" costs nothing, a job that fails costs nothing, and a malformed
 address never reaches a paid verification check.
 
+### A claim without evidence is not a claim the platform will make
+
+The claims library is the control that matters most in Brand Intelligence. A
+claim is handed to the outreach writer only when someone has recorded what
+substantiates it — a case study, a measurement, a certification, a contractual
+commitment — and only until its review date passes. Ticking "may be used in
+outreach" on a claim with an empty evidence box does nothing; the status is
+derived from the evidence rather than chosen.
+
+This is partly the CAP Code, which expects an advertiser to hold evidence for
+an objective claim before making it. Mostly it is that a prospect who asks
+"where does that figure come from?" deserves an answer, and a cold email is
+the worst possible place to discover you never had one.
+
+The consistency check applies the same rule to copy written by hand. It looks
+for the *shapes* a claim takes — a number, a superlative, a credential, a
+guarantee, a percentage, an endorsement — and asks whether evidence exists for
+each. A sentence can be well written, on brand and entirely unsupportable,
+and that is exactly the sentence that causes trouble later.
+
 ### Evidence and hypotheses are different things
 
 Research findings are either an **observation**, which must carry evidence
@@ -211,6 +247,7 @@ engines:
 | `check:classifier` | 34 realistic replies classify correctly; an opt-out buried in a decline still suppresses; a plain decline does not; an out-of-office pauses rather than stops |
 | `check:availability` | Wall-clock availability windows resolve correctly across daylight-saving boundaries, half-hour zones and zones either side of UTC |
 | `check:credits` | Reservations do not debit; failed and empty retrievals are never charged; partial delivery charges only for what arrived; releases cannot go negative; overspend is refused up front |
+| `check:brand` | Only evidenced, in-date claims reach the outreach writer; an expired or unevidenced claim is withheld whatever its flags say; the review engine catches counts, superlatives, guarantees, credentials, percentages and endorsements without flagging honest copy |
 | `check:compliance` | Suppression survives case and padding; a campaign cannot launch without a lawful basis or into an unreviewed country; the send gate refuses suppressed contacts; outreach guardrails reject invented familiarity, guarantees and missing opt-outs while passing honest copy |
 
 ---
@@ -254,12 +291,14 @@ app/
   actions.ts        Server actions, each re-checking its own capability
 lib/
   providers/        Data, verification, sending and calendar adapters
-  ai/               NL search, scoring, research, outreach, reply handling
+  ai/               NL search, scoring, research, outreach, replies, voice,
+                    brand audit, brand review
   outbound/engine   Permission checks, rendering, sending, inbound, health
   compliance/       Lawful basis, suppression, retention, DSARs
   credits/          Estimates, reservations, the ledger
   deliverability/   SPF, DKIM, DMARC
-  services/         Prospecting, enrichment, campaigns, availability, the agent
+  services/         Brand, prospecting, enrichment, campaigns, availability,
+                    the sales agent
   db/               Drizzle schema, dual-driver client, migrations, seed
 scripts/            The behavioural checks
 ```

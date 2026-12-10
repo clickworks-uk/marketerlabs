@@ -126,3 +126,12 @@ export function daysSince(value: Date | string | null | undefined): number {
 export function daysAgo(days: number): Date {
   return new Date(Date.now() - days * 86_400_000);
 }
+
+/** True when a date falls within the next `days` days. Future dates only. */
+export function isWithinDays(value: Date | string | null | undefined, days: number): boolean {
+  if (!value) return false;
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return false;
+  const delta = date.getTime() - Date.now();
+  return delta >= 0 && delta <= days * 86_400_000;
+}

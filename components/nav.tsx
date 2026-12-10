@@ -10,6 +10,18 @@ export const NAV_SECTIONS: {
   items: { href: string; label: string; hint: string }[];
 }[] = [
   {
+    label: "Brand",
+    items: [
+      { href: "/brand", label: "Brand Profile", hint: "What the AI is allowed to say" },
+      { href: "/brand/messaging", label: "Messaging", hint: "The few things you always want to land" },
+      { href: "/brand/claims", label: "Claims", hint: "Claims and the evidence behind them" },
+      { href: "/brand/voice", label: "Voice", hint: "How your business actually writes" },
+      { href: "/brand/audit", label: "Brand Audit", hint: "Your website against your profile" },
+      { href: "/brand/competitors", label: "Competitors", hint: "Positioning against the market" },
+      { href: "/brand/review", label: "Consistency Check", hint: "Check any copy against the brand" },
+    ],
+  },
+  {
     label: "Lead generation",
     items: [
       { href: "/lead-finder", label: "Lead Finder", hint: "Describe who you want in plain English" },
@@ -43,7 +55,7 @@ export const NAV_SECTIONS: {
   {
     label: "Settings",
     items: [
-      { href: "/settings/brand", label: "Brand & Services", hint: "What the AI is allowed to say" },
+      { href: "/settings/services", label: "Services", hint: "What you sell, and what may be quoted" },
       { href: "/settings/credits", label: "Credits & Usage", hint: "What you have spent" },
       { href: "/settings/compliance", label: "Compliance", hint: "Lawful basis, retention, requests" },
       { href: "/settings/integrations", label: "Integrations", hint: "Data and sending providers" },

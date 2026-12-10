@@ -2,16 +2,21 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   activities,
   auditLog,
+  brandClaims,
+  brandPillars,
   brandProfiles,
+  brandReviews,
+  brandWritingSamples,
   calendarConnections,
   campaignProspects,
   campaigns,
   companies,
+  competitors,
   complianceSettings,
   contacts,
   dataPoints,
@@ -1860,4 +1865,274 @@ export async function importCrmCsvAction(_prev: ActionState, form: FormData): Pr
   } catch (error) {
     return fail(error instanceof Error ? error.message : "The import failed.");
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Brand Intelligence                                                        */
+/* -------------------------------------------------------------------------- */
+
+export async function savePillarAction(form: FormData): Promise<void> {
+  const session = await requireSession();
+  const db = await getDb();
+  const pillarId = text(form, "pillarId");
+
+  const values = {
+    name: text(form, "name") ?? "Pillar",
+    description: text(form, "description") ?? null,
+    leadLine: text(form, "leadLine") ?? null,
+    audience: text(form, "audience") ?? null,
+    position: number(form, "position") ?? 0,
+    isActive: form.get("isActive") !== "off",
+  };
+
+  if (pillarId) {
+    await db
+      .update(brandPillars)
+      .set(values)
+      .where(and(eq(brandPillars.organisationId, session.organisationId), eq(brandPillars.id, pillarId)));
+  } else {
+    await db.insert(brandPillars).values({ organisationId: session.organisationId, ...values });
+  }
+  revalidatePath("/brand/messaging");
+}
+
+export async function deletePillarAction(form: FormData): Promise<void> {
+  const session = await requireSession();
+  const pillarId = text(form, "pillarId");
+  if (!pillarId) return;
+  const db = await getDb();
+  await db
+    .delete(brandPillars)
+    .where(and(eq(brandPillars.organisationId, session.organisationId), eq(brandPillars.id, pillarId)));
+  revalidatePath("/brand/messaging");
+}
+
+/**
+ * Saves a claim.
+ *
+ * Status is derived from the evidence rather than chosen: a claim is
+ * substantiated when it has a substantiation type and a description of the
+ * evidence, and not otherwise. Letting someone tick "substantiated" with an
+ * empty evidence box would defeat the entire point of the library.
+ */
+export async function saveClaimAction(form: FormData): Promise<void> {
+  const session = await requireSession();
+  const db = await getDb();
+  const claimId = text(form, "claimId");
+
+  const claim = text(form, "claim");
+  if (!claim) return;
+
+  const substantiationType = (text(form, "substantiationType") ?? "none") as "none";
+  const evidence = text(form, "evidence");
+  const hasEvidence = substantiationType !== "none" && Boolean(evidence);
+
+  const reviewByRaw = text(form, "reviewBy");
+  const reviewBy = reviewByRaw ? new Date(reviewByRaw) : null;
+  const isExpired = Boolean(reviewBy && reviewBy.getTime() < Date.now());
+
+  const values = {
+    claim,
+    substantiationType,
+    evidence: evidence ?? null,
+    evidenceUrl: text(form, "evidenceUrl") ?? null,
+    reviewBy,
+    usageNotes: text(form, "usageNotes") ?? null,
+    pillarId: text(form, "pillarId") ?? null,
+    status: (hasEvidence ? (isExpired ? "expired" : "substantiated") : "unsubstantiated") as "substantiated",
+    // A claim can only be used in outreach if it is substantiated, whatever
+    // the form says.
+    allowedInOutreach: hasEvidence && !isExpired && form.get("allowedInOutreach") === "on",
+    verifiedByUserId: hasEvidence ? session.userId : null,
+    verifiedAt: hasEvidence ? new Date() : null,
+    updatedAt: new Date(),
+  };
+
+  if (claimId) {
+    await db
+      .update(brandClaims)
+      .set(values)
+      .where(and(eq(brandClaims.organisationId, session.organisationId), eq(brandClaims.id, claimId)));
+  } else {
+    await db.insert(brandClaims).values({ organisationId: session.organisationId, ...values });
+  }
+
+  await db.insert(auditLog).values({
+    organisationId: session.organisationId,
+    actorType: "user",
+    actorId: session.userId,
+    action: claimId ? "brand.claim_updated" : "brand.claim_created",
+    entityType: "brand_claim",
+    entityId: claimId,
+    detail: { claim, status: values.status, substantiationType, allowedInOutreach: values.allowedInOutreach },
+  });
+
+  revalidatePath("/brand/claims");
+  revalidatePath("/brand");
+}
+
+export async function deleteClaimAction(form: FormData): Promise<void> {
+  const session = await requireSession();
+  const claimId = text(form, "claimId");
+  if (!claimId) return;
+  const db = await getDb();
+  await db
+    .delete(brandClaims)
+    .where(and(eq(brandClaims.organisationId, session.organisationId), eq(brandClaims.id, claimId)));
+  revalidatePath("/brand/claims");
+}
+
+export async function addWritingSampleAction(form: FormData): Promise<void> {
+  const session = await requireSession();
+  const body = text(form, "body");
+  if (!body) return;
+  const db = await getDb();
+
+  await db.insert(brandWritingSamples).values({
+    organisationId: session.organisationId,
+    label: text(form, "label") ?? "Sample",
+    source: (text(form, "source") ?? "other") as "other",
+    body,
+    isExemplar: form.get("isExemplar") !== "off",
+  });
+
+  revalidatePath("/brand/voice");
+}
+
+export async function deleteWritingSampleAction(form: FormData): Promise<void> {
+  const session = await requireSession();
+  const sampleId = text(form, "sampleId");
+  if (!sampleId) return;
+  const db = await getDb();
+  await db
+    .delete(brandWritingSamples)
+    .where(
+      and(eq(brandWritingSamples.organisationId, session.organisationId), eq(brandWritingSamples.id, sampleId)),
+    );
+  revalidatePath("/brand/voice");
+}
+
+// Takes no input, but keeps the useActionState state parameter so the form
+// can report progress and errors like every other action here.
+export async function refreshVoiceAction(_prev: ActionState): Promise<ActionState> {
+  const session = await requireSession();
+  try {
+    const { refreshVoiceProfile } = await import("@/lib/services/brand");
+    const result = await refreshVoiceProfile({
+      organisationId: session.organisationId,
+      userId: session.userId,
+    });
+    revalidatePath("/brand/voice");
+    revalidatePath("/brand");
+    return {
+      ok: true,
+      message:
+        result.words < 80
+          ? `Only ${result.words} words across ${result.sampleCount} sample(s) — too little to describe a voice. Add a page of your website or a few sent emails.`
+          : `Measured over ${result.words} words from ${result.sampleCount} sample(s), using ${result.engine === "ai" ? "the model" : "the counters alone"}.`,
+    };
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : "Voice analysis failed.");
+  }
+}
+
+// As above: no input, same signature for the same reason.
+export async function runBrandAuditAction(_prev: ActionState): Promise<ActionState> {
+  const session = await requireSession();
+  try {
+    const { runBrandAudit } = await import("@/lib/services/brand");
+    const result = await runBrandAudit({ organisationId: session.organisationId, userId: session.userId });
+    revalidatePath("/brand/audit");
+    revalidatePath("/brand");
+    return {
+      ok: true,
+      message:
+        result.findings === 0
+          ? "No drift found: your website and your brand profile agree."
+          : `${result.findings} difference${result.findings === 1 ? "" : "s"} found between your website and your brand profile.`,
+    };
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : "The audit failed.");
+  }
+}
+
+export async function reviewCopyAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const content = text(form, "content");
+  if (!content) return fail("Paste the copy you want checked.");
+
+  try {
+    const { brandIntelligence, reviewCopy } = await import("@/lib/services/brand");
+    await reviewCopy({
+      organisationId: session.organisationId,
+      userId: session.userId,
+      content,
+      label: text(form, "label"),
+    });
+
+    const db = await getDb();
+    const [latest] = await db
+      .select()
+      .from(brandReviews)
+      .where(eq(brandReviews.organisationId, session.organisationId))
+      .orderBy(desc(brandReviews.createdAt))
+      .limit(1);
+
+    const brand = await brandIntelligence(session.organisationId);
+    revalidatePath("/brand/review");
+
+    return {
+      ok: true,
+      message: `Checked against ${brand.usableClaims.length} substantiated claim${brand.usableClaims.length === 1 ? "" : "s"}.`,
+      data: latest,
+    };
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : "The review failed.");
+  }
+}
+
+export async function saveCompetitorAction(form: FormData): Promise<void> {
+  const session = await requireSession();
+  const name = text(form, "name");
+  if (!name) return;
+
+  const db = await getDb();
+  const competitorId = text(form, "competitorId");
+  const website = text(form, "website");
+
+  const values = {
+    name,
+    website: website ?? null,
+    domain: normaliseDomain(website) ?? null,
+    positioning: text(form, "positioning") ?? null,
+    positioningSource: (text(form, "positioningSource") ?? "stated_by_us") as "stated_by_us",
+    weAreStrongerOn: list(form, "weAreStrongerOn") ?? [],
+    theyAreStrongerOn: list(form, "theyAreStrongerOn") ?? [],
+    notes: text(form, "notes") ?? null,
+    lastReviewedAt: new Date(),
+  };
+
+  if (competitorId) {
+    await db
+      .update(competitors)
+      .set(values)
+      .where(and(eq(competitors.organisationId, session.organisationId), eq(competitors.id, competitorId)));
+  } else {
+    await db
+      .insert(competitors)
+      .values({ organisationId: session.organisationId, ...values })
+      .onConflictDoNothing();
+  }
+  revalidatePath("/brand/competitors");
+}
+
+export async function deleteCompetitorAction(form: FormData): Promise<void> {
+  const session = await requireSession();
+  const competitorId = text(form, "competitorId");
+  if (!competitorId) return;
+  const db = await getDb();
+  await db
+    .delete(competitors)
+    .where(and(eq(competitors.organisationId, session.organisationId), eq(competitors.id, competitorId)));
+  revalidatePath("/brand/competitors");
 }
