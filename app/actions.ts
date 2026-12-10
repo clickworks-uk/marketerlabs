@@ -5,20 +5,25 @@ import { redirect } from "next/navigation";
 import { and, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
+  activities,
   auditLog,
   brandProfiles,
+  calendarConnections,
   campaignProspects,
   campaigns,
   companies,
   complianceSettings,
   contacts,
+  dataPoints,
   deals,
   dsarRequests,
   exclusionEntries,
   exclusionLists,
   legalReviewFlags,
   mailboxes,
+  meetings,
   messages,
+  notes,
   prospectListMembers,
   prospectLists,
   sendingDomains,
@@ -55,10 +60,11 @@ import {
   suppress,
 } from "@/lib/compliance";
 import { charge, grant } from "@/lib/credits";
+import { raiseAutomationEvent } from "@/lib/automation";
 import { checkDomain, looksLikePrimaryBusinessDomain } from "@/lib/deliverability/dns";
 import { providersFor } from "@/lib/providers/registry";
 import type { ProspectFilters } from "@/lib/providers/types";
-import { normaliseDomain } from "@/lib/providers/normalise";
+import { normaliseDomain, normaliseEmail } from "@/lib/providers/normalise";
 import { WRITING_STYLES, type WritingStyle } from "@/lib/ai/outreach";
 import { PIPELINE_STAGES } from "@/lib/db/schema/sales";
 
@@ -1312,4 +1318,546 @@ export async function bulkAddToListAction(form: FormData): Promise<void> {
       .onConflictDoNothing();
   }
   revalidatePath("/lists");
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Public booking                                                            */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Books a slot from a public booking link.
+ *
+ * Deliberately requires no account: the person booking is a prospect, not a
+ * user. The slot is re-checked at the moment of booking rather than trusting
+ * the one the page rendered, because two people can open the same link.
+ */
+export async function bookSlotAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const slug = text(form, "slug");
+  const startIso = text(form, "start");
+  const name = text(form, "name");
+  const email = normaliseEmail(text(form, "email") ?? "");
+  const note = text(form, "note");
+  const companyName = text(form, "companyName");
+
+  if (!slug || !startIso || !name || !email) {
+    return fail("Your name, a valid email address and a time are all needed.");
+  }
+
+  const { availableSlots, bookingProfileBySlug } = await import("@/lib/services/availability");
+  const profile = await bookingProfileBySlug(slug);
+  if (!profile || !profile.isActive) return fail("This booking link is no longer active.");
+
+  // Re-check availability now. The page may have been open for a while, and
+  // the slot it offered may have gone.
+  const { days } = await availableSlots({ profileId: profile.id });
+  const stillFree = days.some((day) => day.slots.some((slot) => slot.start === startIso));
+  if (!stillFree) {
+    return fail("That time has just been taken. Please choose another.");
+  }
+
+  const db = await getDb();
+  const start = new Date(startIso);
+  const end = new Date(start.getTime() + profile.durationMinutes * 60_000);
+
+  /* Attach to an existing contact where we hold one, so the meeting lands on
+     the right record rather than creating a duplicate person. */
+  const existing = await db
+    .select({ id: contacts.id, companyId: contacts.companyId })
+    .from(contacts)
+    .where(and(eq(contacts.organisationId, profile.organisationId), eq(contacts.email, email)))
+    .limit(1);
+
+  let contactId = existing[0]?.id;
+  let companyId = existing[0]?.companyId ?? undefined;
+
+  if (!contactId) {
+    const [first, ...rest] = name.split(/\s+/);
+    const created = await db
+      .insert(contacts)
+      .values({
+        organisationId: profile.organisationId,
+        firstName: first,
+        lastName: rest.join(" ") || undefined,
+        email,
+        // They came to us and gave us the address, so it is known good.
+        emailVerificationStatus: "valid",
+        emailVerifiedAt: new Date(),
+        emailVerificationProvider: "self_submitted",
+        enrichmentStatus: "partially_enriched",
+        sourceProvider: "booking_link",
+        firstRetrievedAt: new Date(),
+      })
+      .onConflictDoNothing()
+      .returning({ id: contacts.id });
+    contactId = created[0]?.id;
+  }
+
+  if (!companyId && companyName) {
+    const createdCompany = await db
+      .insert(companies)
+      .values({
+        organisationId: profile.organisationId,
+        name: companyName,
+        domain: email.split("@")[1],
+        sourceProvider: "booking_link",
+        enrichmentStatus: "pending",
+        firstRetrievedAt: new Date(),
+      })
+      .onConflictDoNothing()
+      .returning({ id: companies.id });
+    companyId = createdCompany[0]?.id;
+    if (companyId && contactId) {
+      await db.update(contacts).set({ companyId }).where(eq(contacts.id, contactId));
+    }
+  }
+
+  const [meeting] = await db
+    .insert(meetings)
+    .values({
+      organisationId: profile.organisationId,
+      title: `${profile.name} — ${name}`,
+      contactId,
+      companyId,
+      availabilityProfileId: profile.id,
+      startsAt: start,
+      endsAt: end,
+      timezone: profile.timezone,
+      status: "confirmed",
+      // Only true once a calendar write has actually been authorised and done.
+      writtenToCalendar: false,
+      notes: note,
+    })
+    .returning();
+
+  /* Write to the host's calendar only where that specific grant exists. */
+  const writable = await db
+    .select()
+    .from(calendarConnections)
+    .where(
+      and(
+        eq(calendarConnections.organisationId, profile.organisationId),
+        eq(calendarConnections.status, "connected"),
+        eq(calendarConnections.canCreateEvents, true),
+      ),
+    )
+    .limit(1);
+
+  if (writable[0]?.credentialRef) {
+    const { resolveCalendarProvider } = await import("@/lib/providers/calendar");
+    const provider = resolveCalendarProvider(writable[0].provider);
+    if (provider?.isConfigured()) {
+      try {
+        const event = await provider.createEvent(writable[0].credentialRef, {
+          title: meeting.title,
+          start,
+          end,
+          attendees: [email, writable[0].accountEmail],
+          description: note,
+        });
+        await db
+          .update(meetings)
+          .set({ writtenToCalendar: true, calendarEventId: event.eventId })
+          .where(eq(meetings.id, meeting.id));
+      } catch {
+        // The booking stands even if the calendar write fails; it shows in
+        // Meetings as "not in a calendar" so a person can add it.
+      }
+    }
+  }
+
+  await db.insert(activities).values({
+    organisationId: profile.organisationId,
+    type: "meeting_booked",
+    summary: `${name} booked "${profile.name}" for ${start.toISOString()}`,
+    detail: { email, companyName, note },
+    actorType: "system",
+    companyId,
+    contactId,
+  });
+
+  await db.insert(tasks).values({
+    organisationId: profile.organisationId,
+    title: `Prepare for ${profile.name} with ${name}`,
+    detail: note ? `They wrote: ${note}` : "Booked through your booking link.",
+    kind: "meeting_prep",
+    priority: "high",
+    companyId,
+    contactId,
+    dueAt: new Date(start.getTime() - 86_400_000),
+  });
+
+  await raiseAutomationEvent(profile.organisationId, "meeting.booked", {
+    meetingId: meeting.id,
+    contactId,
+    companyId,
+    startsAt: start.toISOString(),
+  });
+
+  revalidatePath("/meetings");
+  revalidatePath("/tasks");
+
+  return {
+    ok: true,
+    message: "Booked.",
+    data: { startsAt: start.toISOString(), durationMinutes: profile.durationMinutes, timezone: profile.timezone },
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Inbox: notes, reminders, assignment, opportunities                        */
+/* -------------------------------------------------------------------------- */
+
+/** Adds an internal note to a conversation. Never visible to the prospect. */
+export async function addThreadNoteAction(form: FormData): Promise<void> {
+  const session = await requireSession();
+  const threadId = text(form, "threadId");
+  const body = text(form, "body");
+  if (!threadId || !body) return;
+
+  const db = await getDb();
+  const [thread] = await db
+    .select({ companyId: threads.companyId, contactId: threads.contactId })
+    .from(threads)
+    .where(and(eq(threads.organisationId, session.organisationId), eq(threads.id, threadId)))
+    .limit(1);
+  if (!thread) return;
+
+  await db.insert(notes).values({
+    organisationId: session.organisationId,
+    body,
+    authorUserId: session.userId,
+    threadId,
+    companyId: thread.companyId,
+    contactId: thread.contactId,
+  });
+
+  revalidatePath("/inbox");
+}
+
+/** Sets a follow-up reminder on a conversation, and a task to match it. */
+export async function setFollowUpAction(form: FormData): Promise<void> {
+  const session = await requireSession();
+  const threadId = text(form, "threadId");
+  const when = text(form, "followUpAt");
+  if (!threadId) return;
+
+  const db = await getDb();
+  const followUpAt = when ? new Date(when) : null;
+
+  await db
+    .update(threads)
+    .set({ followUpAt, state: followUpAt ? "snoozed" : "open" })
+    .where(and(eq(threads.organisationId, session.organisationId), eq(threads.id, threadId)));
+
+  if (followUpAt) {
+    const [thread] = await db
+      .select({
+        subject: threads.subject,
+        companyId: threads.companyId,
+        contactId: threads.contactId,
+      })
+      .from(threads)
+      .where(eq(threads.id, threadId))
+      .limit(1);
+
+    await db.insert(tasks).values({
+      organisationId: session.organisationId,
+      title: `Follow up: ${thread?.subject ?? "conversation"}`,
+      detail: text(form, "note") ?? "Reminder set from the Master Inbox.",
+      kind: "follow_up",
+      dueAt: followUpAt,
+      assignedToUserId: session.userId,
+      companyId: thread?.companyId,
+      contactId: thread?.contactId,
+      threadId,
+    });
+  }
+
+  revalidatePath("/inbox");
+  revalidatePath("/tasks");
+}
+
+/**
+ * Creates an opportunity from a conversation, carrying the campaign and thread
+ * through so revenue can be attributed back to the outbound that produced it.
+ */
+export async function createOpportunityFromThreadAction(form: FormData): Promise<void> {
+  const session = await requireSession();
+  const threadId = text(form, "threadId");
+  if (!threadId) return;
+
+  const db = await getDb();
+  const [thread] = await db
+    .select({
+      companyId: threads.companyId,
+      contactId: threads.contactId,
+      campaignId: threads.campaignId,
+      subject: threads.subject,
+    })
+    .from(threads)
+    .where(and(eq(threads.organisationId, session.organisationId), eq(threads.id, threadId)))
+    .limit(1);
+  if (!thread) return;
+
+  const companyName = thread.companyId
+    ? (
+        await db
+          .select({ name: companies.name })
+          .from(companies)
+          .where(eq(companies.id, thread.companyId))
+          .limit(1)
+      )[0]?.name
+    : undefined;
+
+  const [deal] = await db
+    .insert(deals)
+    .values({
+      organisationId: session.organisationId,
+      companyId: thread.companyId,
+      primaryContactId: thread.contactId,
+      name: text(form, "name") ?? `${companyName ?? "New"} — ${thread.subject ?? "inbound reply"}`,
+      stage: stageFrom(text(form, "stage"), "interested"),
+      value: number(form, "value") ?? null,
+      serviceId: text(form, "serviceId") ?? null,
+      ownerUserId: session.userId,
+      // Attribution: this is what Revenue Intelligence reads.
+      sourceCampaignId: thread.campaignId,
+      sourceThreadId: threadId,
+      sourceKind: thread.campaignId ? "outbound_campaign" : "inbound",
+      stageChangedAt: new Date(),
+    })
+    .returning({ id: deals.id });
+
+  await db.insert(activities).values({
+    organisationId: session.organisationId,
+    type: "deal_created",
+    summary: `Opportunity created from a reply${companyName ? ` from ${companyName}` : ""}`,
+    detail: { threadId, campaignId: thread.campaignId },
+    actorType: "user",
+    actorId: session.userId,
+    companyId: thread.companyId,
+    contactId: thread.contactId,
+    dealId: deal.id,
+    campaignId: thread.campaignId,
+  });
+
+  await raiseAutomationEvent(session.organisationId, "deal.created", {
+    dealId: deal.id,
+    threadId,
+    campaignId: thread.campaignId,
+    source: "master_inbox",
+  });
+
+  revalidatePath("/inbox");
+  revalidatePath("/pipeline");
+  revalidatePath("/crm");
+}
+
+/* -------------------------------------------------------------------------- */
+/*  CRM import                                                                */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Imports companies and contacts from a CSV straight into the CRM.
+ *
+ * Distinct from the enrichment upload, which pays providers to fill gaps.
+ * This one writes only what is in the file, charges nothing, and de-duplicates
+ * on email and registrable domain so re-importing a bigger export of the same
+ * list does not double every record.
+ */
+export async function importCrmCsvAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return fail("Choose a CSV file first.");
+  if (file.size > 8 * 1024 * 1024) return fail("That file is larger than 8 MB. Split it and import in parts.");
+
+  const markAsCustomers = form.get("markAsCustomers") === "on";
+  const listName = text(form, "listName");
+
+  try {
+    const { prepareCsvJob } = await import("@/lib/services/enrichment");
+    const prepared = prepareCsvJob(await file.text());
+    if (!prepared.rows.length) return fail("That file has no data rows.");
+    if (!Object.keys(prepared.mapping.mapped).length) {
+      return fail(
+        `None of the columns were recognised. Found: ${prepared.headers.join(", ")}. Rename them to something like Company, Website, First Name, Last Name, Email.`,
+      );
+    }
+
+    const db = await getDb();
+    const org = session.organisationId;
+
+    let listId: string | undefined;
+    if (listName) {
+      const [created] = await db
+        .insert(prospectLists)
+        .values({ organisationId: org, name: listName, description: `Imported from ${file.name}` })
+        .returning({ id: prospectLists.id });
+      listId = created.id;
+    }
+
+    let companiesCreated = 0;
+    let contactsCreated = 0;
+    let duplicates = 0;
+    const skipped: string[] = [];
+
+    for (const row of prepared.rows) {
+      const domain = normaliseDomain(row.website ?? row.domain);
+      const email = normaliseEmail(row.email);
+      const companyName = row.companyName;
+
+      if (!companyName && !email) {
+        skipped.push("a row with neither a company name nor an email address");
+        continue;
+      }
+
+      /* Company, matched on registrable domain. */
+      let companyId: string | undefined;
+      if (companyName || domain) {
+        const existing = domain
+          ? await db
+              .select({ id: companies.id })
+              .from(companies)
+              .where(and(eq(companies.organisationId, org), eq(companies.domain, domain)))
+              .limit(1)
+          : [];
+
+        if (existing.length) {
+          companyId = existing[0].id;
+          if (markAsCustomers) {
+            await db.update(companies).set({ isCustomer: true }).where(eq(companies.id, companyId));
+          }
+        } else {
+          const employees = Number(row.employeeCount);
+          const [created] = await db
+            .insert(companies)
+            .values({
+              organisationId: org,
+              name: companyName ?? domain ?? "Unknown company",
+              website: row.website,
+              domain,
+              industry: row.industry,
+              city: row.city,
+              region: row.region,
+              postcode: row.postcode,
+              country: row.country ?? "GB",
+              employeeCount: Number.isFinite(employees) && employees > 0 ? Math.round(employees) : undefined,
+              isCustomer: markAsCustomers,
+              enrichmentStatus: "partially_enriched",
+              sourceProvider: "csv_import",
+              firstRetrievedAt: new Date(),
+            })
+            .onConflictDoNothing()
+            .returning({ id: companies.id });
+          companyId = created?.id;
+          if (created) companiesCreated += 1;
+        }
+      }
+
+      /* Contact, matched on email. */
+      let contactId: string | undefined;
+      if (email || row.firstName || row.lastName) {
+        const existing = email
+          ? await db
+              .select({ id: contacts.id })
+              .from(contacts)
+              .where(and(eq(contacts.organisationId, org), eq(contacts.email, email)))
+              .limit(1)
+          : [];
+
+        if (existing.length) {
+          contactId = existing[0].id;
+          duplicates += 1;
+        } else {
+          const [created] = await db
+            .insert(contacts)
+            .values({
+              organisationId: org,
+              companyId,
+              firstName: row.firstName,
+              lastName: row.lastName,
+              jobTitle: row.jobTitle,
+              email,
+              // The customer's own list: honest about never having checked it.
+              emailVerificationStatus: "unverified",
+              phone: row.phone,
+              linkedinUrl: row.linkedinUrl,
+              enrichmentStatus: "partially_enriched",
+              sourceProvider: "csv_import",
+              firstRetrievedAt: new Date(),
+            })
+            .onConflictDoNothing()
+            .returning({ id: contacts.id });
+          contactId = created?.id;
+          if (created) contactsCreated += 1;
+        }
+      }
+
+      /* Provenance, so an imported field is as traceable as a bought one. */
+      for (const [entityType, entityId, fields] of [
+        ["company", companyId, { industry: row.industry, city: row.city, website: row.website }],
+        ["contact", contactId, { email, jobTitle: row.jobTitle, phone: row.phone }],
+      ] as const) {
+        if (!entityId) continue;
+        for (const [field, value] of Object.entries(fields)) {
+          if (!value) continue;
+          await db
+            .insert(dataPoints)
+            .values({
+              organisationId: org,
+              entityType,
+              entityId,
+              field,
+              value: String(value),
+              provider: "csv_import",
+              // Supplied by the customer: theirs to export and to use, but
+              // unverified, so confidence is middling rather than high.
+              confidence: 0.6,
+              usageRestrictions: {
+                exportable: true,
+                allowedForOutreach: true,
+                licence: "Supplied by the customer",
+                notes: `Imported from ${file.name}. Not verified by any provider.`,
+              },
+              wasBillable: false,
+            })
+            .onConflictDoNothing();
+        }
+      }
+
+      if (listId && contactId) {
+        await db.insert(prospectListMembers).values({ listId, companyId, contactId }).onConflictDoNothing();
+      }
+    }
+
+    await db.insert(auditLog).values({
+      organisationId: org,
+      actorType: "user",
+      actorId: session.userId,
+      action: "data.imported",
+      entityType: "csv",
+      detail: { fileName: file.name, rows: prepared.rows.length, companiesCreated, contactsCreated, duplicates },
+    });
+
+    revalidatePath("/crm");
+    revalidatePath("/companies");
+    revalidatePath("/contacts");
+    revalidatePath("/lists");
+
+    return {
+      ok: true,
+      message: [
+        `${companiesCreated} new ${companiesCreated === 1 ? "company" : "companies"}`,
+        `${contactsCreated} new ${contactsCreated === 1 ? "contact" : "contacts"}`,
+        `${duplicates} already held`,
+        prepared.problems.length ? `${prepared.problems.length} malformed row(s)` : null,
+        skipped.length ? `${skipped.length} row(s) skipped for having no company or email` : null,
+      ]
+        .filter(Boolean)
+        .join(", ") + ".",
+      data: { mapping: prepared.mapping, unmapped: prepared.mapping.unmapped },
+    };
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : "The import failed.");
+  }
 }

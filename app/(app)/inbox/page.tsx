@@ -1,10 +1,28 @@
 import Link from "next/link";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
-import { campaigns, companies, contacts, messages, threads } from "@/lib/db/schema";
+import {
+  campaigns,
+  companies,
+  contacts,
+  deals,
+  memberships,
+  messages,
+  notes,
+  services,
+  threads,
+  users,
+} from "@/lib/db/schema";
 import { CAPABILITIES, can, requireSession } from "@/lib/services/session";
 import { settingsFor } from "@/lib/compliance";
-import { approveReplyAction, discardReplyAction, updateThreadAction } from "@/app/actions";
+import {
+  addThreadNoteAction,
+  approveReplyAction,
+  createOpportunityFromThreadAction,
+  discardReplyAction,
+  setFollowUpAction,
+  updateThreadAction,
+} from "@/app/actions";
 import {
   Badge,
   Card,
@@ -20,7 +38,7 @@ import {
   inputClass,
   selectClass,
 } from "@/components/ui";
-import { formatDateTime, formatNumber, humanise } from "@/lib/format";
+import { formatDate, formatDateTime, formatMoney, formatNumber, humanise } from "@/lib/format";
 import { RecordReply } from "./inbox-client";
 
 const CATEGORY_TONE = {
@@ -74,6 +92,8 @@ export default async function InboxPage({
         state: threads.state,
         hasUnread: threads.hasUnread,
         lastMessageAt: threads.lastMessageAt,
+        assignedToUserId: threads.assignedToUserId,
+        followUpAt: threads.followUpAt,
         contactId: threads.contactId,
         firstName: contacts.firstName,
         lastName: contacts.lastName,
@@ -101,13 +121,32 @@ export default async function InboxPage({
   const selectedId = params.thread ?? threadRows[0]?.id;
   const selected = threadRows.find((t) => t.id === selectedId);
 
-  const threadMessages = selectedId
-    ? await db
-        .select()
-        .from(messages)
-        .where(eq(messages.threadId, selectedId))
-        .orderBy(asc(messages.createdAt))
-    : [];
+  const [threadMessages, threadNotes, threadDeals, teamMembers, serviceRows] = selectedId
+    ? await Promise.all([
+        db.select().from(messages).where(eq(messages.threadId, selectedId)).orderBy(asc(messages.createdAt)),
+        db
+          .select({
+            id: notes.id,
+            body: notes.body,
+            createdAt: notes.createdAt,
+            authorName: users.name,
+          })
+          .from(notes)
+          .leftJoin(users, eq(notes.authorUserId, users.id))
+          .where(eq(notes.threadId, selectedId))
+          .orderBy(desc(notes.createdAt)),
+        db
+          .select({ id: deals.id, name: deals.name, stage: deals.stage, value: deals.value })
+          .from(deals)
+          .where(eq(deals.sourceThreadId, selectedId)),
+        db
+          .select({ id: users.id, name: users.name })
+          .from(memberships)
+          .innerJoin(users, eq(memberships.userId, users.id))
+          .where(eq(memberships.organisationId, org)),
+        db.select({ id: services.id, name: services.name }).from(services).where(eq(services.organisationId, org)),
+      ])
+    : [[], [], [], [], []];
 
   const pendingDrafts = threadMessages.filter((m) => m.status === "awaiting_approval");
   const totalByCategory = new Map(counts.map((c) => [c.category, c.total]));
@@ -309,7 +348,10 @@ export default async function InboxPage({
               ))}
 
               <Card>
-                <CardHeader title="Triage" description="Correcting a category is recorded as a human decision, so classification accuracy stays honest." />
+                <CardHeader
+                  title="Triage"
+                  description="Correcting a category is recorded as a human decision, so classification accuracy stays honest."
+                />
                 <form action={updateThreadAction} className="flex flex-wrap items-end gap-2">
                   <input type="hidden" name="threadId" value={selected.id} />
                   <Field label="Category" htmlFor="category">
@@ -328,10 +370,151 @@ export default async function InboxPage({
                       <option value="closed">Closed</option>
                     </select>
                   </Field>
+                  <Field label="Assigned to" htmlFor="assignedToUserId">
+                    <select
+                      id="assignedToUserId"
+                      name="assignedToUserId"
+                      defaultValue={selected.assignedToUserId ?? ""}
+                      className={selectClass}
+                    >
+                      <option value="">Nobody</option>
+                      {teamMembers.map((member) => (
+                        <option key={member.id} value={member.id}>
+                          {member.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
                   <button type="submit" className={buttonClass()}>
                     Save
                   </button>
                 </form>
+              </Card>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Card>
+                  <CardHeader
+                    title="Follow-up reminder"
+                    description="Snoozes the conversation and creates a dated task so it cannot be forgotten."
+                  />
+                  {selected.followUpAt ? (
+                    <p className="mb-2 text-[12.5px]">
+                      <Badge tone="accent">Reminder set</Badge>{" "}
+                      <span className="text-muted">{formatDateTime(selected.followUpAt)}</span>
+                    </p>
+                  ) : null}
+                  <form action={setFollowUpAction} className="flex flex-col gap-2">
+                    <input type="hidden" name="threadId" value={selected.id} />
+                    <Field label="Remind me on" htmlFor="followUpAt">
+                      <input id="followUpAt" name="followUpAt" type="date" className={inputClass} />
+                    </Field>
+                    <Field label="What for?" htmlFor="followUpNote">
+                      <input id="followUpNote" name="note" className={inputClass} placeholder="Chase the proposal" />
+                    </Field>
+                    <button type="submit" className={buttonClass()}>
+                      {selected.followUpAt ? "Change reminder" : "Set reminder"}
+                    </button>
+                  </form>
+                </Card>
+
+                <Card>
+                  <CardHeader
+                    title="Opportunity"
+                    description="Carries the campaign through, so the revenue is attributed to the outbound that produced it."
+                  />
+                  {threadDeals.length ? (
+                    <ul className="flex flex-col gap-1.5">
+                      {threadDeals.map((deal) => (
+                        <li key={deal.id} className="flex items-baseline justify-between gap-2 text-[12.5px]">
+                          <span className="font-medium">{deal.name}</span>
+                          <span className="flex shrink-0 items-center gap-1.5">
+                            <Badge tone="accent">{humanise(deal.stage)}</Badge>
+                            {deal.value ? <span className="tnum">{formatMoney(deal.value)}</span> : null}
+                          </span>
+                        </li>
+                      ))}
+                      <li>
+                        <Link href="/pipeline" className={buttonClass("ghost", "mt-1 text-[12px]")}>
+                          Open the pipeline
+                        </Link>
+                      </li>
+                    </ul>
+                  ) : (
+                    <form action={createOpportunityFromThreadAction} className="flex flex-col gap-2">
+                      <input type="hidden" name="threadId" value={selected.id} />
+                      <Field label="Name" htmlFor="dealName">
+                        <input
+                          id="dealName"
+                          name="name"
+                          className={inputClass}
+                          defaultValue={`${selected.companyName ?? "New"} — ${selected.subject ?? "inbound reply"}`}
+                        />
+                      </Field>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Field label="Stage" htmlFor="dealStage">
+                          <select id="dealStage" name="stage" defaultValue="interested" className={selectClass}>
+                            <option value="replied">Replied</option>
+                            <option value="interested">Interested</option>
+                            <option value="meeting_booked">Meeting booked</option>
+                          </select>
+                        </Field>
+                        <Field label="Value (£)" htmlFor="dealValue">
+                          <input id="dealValue" name="value" type="number" min={0} className={inputClass} />
+                        </Field>
+                      </div>
+                      <Field label="Service" htmlFor="dealService">
+                        <select id="dealService" name="serviceId" defaultValue="" className={selectClass}>
+                          <option value="">Not decided</option>
+                          {serviceRows.map((service) => (
+                            <option key={service.id} value={service.id}>
+                              {service.name}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                      <button type="submit" className={buttonClass("primary")}>
+                        Create opportunity
+                      </button>
+                    </form>
+                  )}
+                </Card>
+              </div>
+
+              <Card>
+                <CardHeader
+                  title="Internal notes"
+                  description="Only your team sees these. They are never sent and never shown to the prospect."
+                />
+                <form action={addThreadNoteAction} className="flex flex-col gap-2">
+                  <input type="hidden" name="threadId" value={selected.id} />
+                  <Field label="Add a note" htmlFor="noteBody">
+                    <textarea
+                      id="noteBody"
+                      name="body"
+                      rows={2}
+                      required
+                      className={`${inputClass} resize-y`}
+                      placeholder="Spoke to their office — the owner is back next week."
+                    />
+                  </Field>
+                  <div>
+                    <button type="submit" className={buttonClass()}>
+                      Add note
+                    </button>
+                  </div>
+                </form>
+                {threadNotes.length ? (
+                  <ul className="mt-3 flex flex-col divide-y divide-line/60 border-t border-line pt-2">
+                    {threadNotes.map((note) => (
+                      <li key={note.id} className="py-2 first:pt-0 last:pb-0">
+                        <p className="text-[12.5px] leading-snug">{note.body}</p>
+                        <p className="mt-0.5 text-[10.5px] text-faint">
+                          {note.authorName ?? "Someone"} · {formatDate(note.createdAt)}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
               </Card>
             </>
           ) : (

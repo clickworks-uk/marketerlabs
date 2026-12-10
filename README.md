@@ -81,15 +81,20 @@ prospects.
 - **Sequence Builder** — multi-step sequences with weighted A/B variants.
 - **Sending Infrastructure** — mailboxes, domains, per-mailbox limits and pacing.
 - **Master Inbox** — every reply, classified, with a draft response held for
-  approval.
+  approval, internal notes, assignment, follow-up reminders, and opportunity
+  creation that carries the campaign through for attribution.
 - **Deliverability** — live SPF, DKIM and DMARC checks with the exact record to
   publish, plus mailbox health from real bounce and complaint events.
 
 ### Sales
-- **CRM** and an eleven-stage **Pipeline** with a kanban board.
+- **CRM** and an eleven-stage **Pipeline** with a kanban board, plus CSV import
+  and export.
 - **AI Sales Agent** — researches, qualifies, recommends and drafts; everything
   that commits the business comes back for a decision.
-- **Meetings** and **Tasks**.
+- **Meetings** — availability profiles and a public booking link at `/book/<slug>`
+  that needs no account, shows times in the visitor's zone as well as the
+  host's, and re-checks the slot at the moment of booking.
+- **Tasks**.
 
 ### Settings
 - **Brand & Services** — the boundary of what the AI may say.
@@ -204,6 +209,7 @@ engines:
 |---|---|
 | `check:search` | Prompts compile to the right filters; seller-offer phrases and unmappable criteria are reported rather than dropped; a product name like "Shopify" is not read as an industry |
 | `check:classifier` | 34 realistic replies classify correctly; an opt-out buried in a decline still suppresses; a plain decline does not; an out-of-office pauses rather than stops |
+| `check:availability` | Wall-clock availability windows resolve correctly across daylight-saving boundaries, half-hour zones and zones either side of UTC |
 | `check:credits` | Reservations do not debit; failed and empty retrievals are never charged; partial delivery charges only for what arrived; releases cannot go negative; overspend is refused up front |
 | `check:compliance` | Suppression survives case and padding; a campaign cannot launch without a lawful basis or into an unreviewed country; the send gate refuses suppressed contacts; outreach guardrails reject invented familiarity, guarantees and missing opt-outs while passing honest copy |
 
@@ -221,10 +227,14 @@ engines:
 4. **Sending.** Connect a mailbox, add a dedicated outbound domain, fix the DNS
    recommendations on the Deliverability screen, then set
    `MARKETERLABS_LIVE_SENDING=1`.
-5. **Schedule the engine.** `POST /api/outbound/tick` processes everything due.
-   A Vercel Schedule every few minutes is enough; it is safe to call at any
-   time, and every send still passes the full permission check immediately
-   before it goes out.
+5. **The engine is already scheduled.** `vercel.json` declares a Vercel
+   Schedule that runs the send tick every five minutes during UK working
+   hours. It is a *private* function, so only Vercel's scheduler can invoke
+   it — there is no public URL and no shared secret to rotate. It processes
+   every organisation with a running campaign, and every send still passes
+   the full permission check immediately before it goes out. Adjust the
+   cadence in `vercel.json`, or run it on demand with
+   `vercel schedules invoke outbound-send-tick`.
 6. **Authentication.** Identity resolution lives in one place,
    `lib/services/session.ts`. Everything downstream already takes
    `organisationId` and `userId` as arguments, so dropping in a real identity
@@ -238,7 +248,8 @@ engines:
 app/
   (app)/            Every screen, grouped by the navigation sections
   api/export        CSV export, honouring per-field export restrictions
-  api/outbound/tick The send engine's scheduled entry point
+  api/outbound/tick The send engine's private scheduled entry point
+  book/[slug]       Public booking page, no login required
   unsubscribe/      Public one-click opt-out, no login required
   actions.ts        Server actions, each re-checking its own capability
 lib/
@@ -248,7 +259,7 @@ lib/
   compliance/       Lawful basis, suppression, retention, DSARs
   credits/          Estimates, reservations, the ledger
   deliverability/   SPF, DKIM, DMARC
-  services/         Prospecting, enrichment, campaigns, the sales agent
+  services/         Prospecting, enrichment, campaigns, availability, the agent
   db/               Drizzle schema, dual-driver client, migrations, seed
 scripts/            The behavioural checks
 ```

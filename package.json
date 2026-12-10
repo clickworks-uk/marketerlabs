@@ -17,10 +17,12 @@
     "check:search": "tsx scripts/check-search.ts",
     "check:credits": "tsx scripts/check-credits.ts",
     "check:compliance": "tsx scripts/check-compliance.ts",
-    "check": "npm run typecheck && npm run lint && npm run check:search && npm run check:classifier && npm run check:credits && npm run check:compliance"
+    "check": "npm run typecheck && npm run lint && npm run check:search && npm run check:classifier && npm run check:availability && npm run check:credits && npm run check:compliance",
+    "check:availability": "tsx scripts/check-availability.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
+    "@vercel/schedules": "^0.0.4",
     "ai": "^7.1.4",
     "drizzle-orm": "^0.45.4",
     "next": "16.5.1",

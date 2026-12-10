@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app/api/outbound/tick/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "outbound-send-tick": {
+      "schedule": "*/5 9-18 * * 1-5",
+      "timezone": "Europe/London",
+      "function": "api/outbound/tick"
+    }
+  }
+}

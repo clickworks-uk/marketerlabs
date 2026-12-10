@@ -26,6 +26,7 @@ import {
   buttonClass,
 } from "@/components/ui";
 import { formatDateTime, formatMoney, formatNumber, humanise } from "@/lib/format";
+import { CrmImport } from "./crm-client";
 
 export default async function CrmPage() {
   const session = await requireSession();
@@ -200,6 +201,8 @@ export default async function CrmPage() {
               ))}
             </ul>
           </Card>
+
+          <CrmImport />
 
           <Card>
             <CardHeader title="External CRM" />

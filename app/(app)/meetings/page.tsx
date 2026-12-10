@@ -148,9 +148,15 @@ export default async function MeetingsPage() {
                         {profile.isActive ? "active" : "paused"}
                       </Badge>
                     </div>
-                    <p className="mt-0.5 font-mono text-[11px] text-muted">
+                    <a
+                      href={`/book/${profile.slug}`}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      className="mt-0.5 block truncate font-mono text-[11px] text-muted underline decoration-line-strong underline-offset-2 hover:text-accent"
+                      title="Open the booking page as a prospect sees it"
+                    >
                       {config.appUrl.replace(/\/$/, "")}/book/{profile.slug}
-                    </p>
+                    </a>
                     <dl className="mt-2">
                       <Detail label="Duration">{profile.durationMinutes} minutes</Detail>
                       <Detail label="Buffer">{profile.bufferMinutes} minutes</Detail>

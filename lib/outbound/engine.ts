@@ -283,6 +283,52 @@ export interface TickResult {
 }
 
 /**
+ * Processes every organisation that has a campaign running.
+ *
+ * This is what a schedule calls. It deliberately does not take an
+ * organisation: a scheduled job has no session, and picking "the first
+ * organisation" would quietly send for one customer and not the others.
+ */
+export async function tickAllOrganisations(limitPerOrganisation = 50): Promise<{
+  organisations: number;
+  processed: number;
+  sent: number;
+  rehearsal: boolean;
+  perOrganisation: { organisationId: string; processed: number; sent: number; skipped: number }[];
+}> {
+  const db = await getDb();
+
+  const running = await db
+    .selectDistinct({ organisationId: campaigns.organisationId })
+    .from(campaigns)
+    .where(eq(campaigns.status, "running"));
+
+  const perOrganisation: { organisationId: string; processed: number; sent: number; skipped: number }[] = [];
+  let processed = 0;
+  let sent = 0;
+
+  for (const row of running) {
+    try {
+      const result = await tick(row.organisationId, limitPerOrganisation);
+      processed += result.processed;
+      sent += result.sent;
+      perOrganisation.push({
+        organisationId: row.organisationId,
+        processed: result.processed,
+        sent: result.sent,
+        skipped: result.skipped.length,
+      });
+    } catch (error) {
+      // One customer's failure must not stop the others being processed.
+      console.error(`[outbound] tick failed for organisation ${row.organisationId}`, error);
+      perOrganisation.push({ organisationId: row.organisationId, processed: 0, sent: 0, skipped: 0 });
+    }
+  }
+
+  return { organisations: running.length, processed, sent, rehearsal: !config.liveSending, perOrganisation };
+}
+
+/**
  * Processes everything currently due across an organisation's running
  * campaigns. Designed to be called on a schedule, and safe to call at any
  * time: it only acts on prospects whose next send is already due.
