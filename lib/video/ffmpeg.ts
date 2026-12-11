@@ -81,6 +81,32 @@ export async function tools(): Promise<ToolAvailability> {
       ffprobe: process.env.FFPROBE_PATH ?? process.env.FFMPEG_PATH.replace(/ffmpeg$/, "ffprobe"),
     });
   }
+
+  /*
+   * Binaries shipped with the application, so rendering works on a host that
+   * has no ffmpeg of its own. Resolved at runtime and inside a try, because
+   * a missing optional dependency must degrade to "cannot render here"
+   * rather than crash the page that merely lists uploads.
+   */
+  try {
+    const [ffmpegMod, ffprobeMod] = await Promise.all([
+      import("ffmpeg-static").catch(() => undefined),
+      import("@ffprobe-installer/ffprobe").catch(() => undefined),
+    ]);
+    const bundledFfmpeg =
+      (ffmpegMod as { default?: string } | undefined)?.default ?? (ffmpegMod as unknown as string | undefined);
+    const bundledFfprobe = (ffprobeMod as { path?: string; default?: { path?: string } } | undefined)?.path
+      ?? (ffprobeMod as { default?: { path?: string } } | undefined)?.default?.path;
+    if (typeof bundledFfmpeg === "string") {
+      candidates.push({
+        ffmpeg: bundledFfmpeg,
+        ffprobe: typeof bundledFfprobe === "string" ? bundledFfprobe : bundledFfmpeg.replace(/ffmpeg$/, "ffprobe"),
+      });
+    }
+  } catch {
+    /* No bundled binaries. The system ones below may still be there. */
+  }
+
   candidates.push({ ffmpeg: "/usr/bin/ffmpeg", ffprobe: "/usr/bin/ffprobe" });
   candidates.push({ ffmpeg: "/usr/local/bin/ffmpeg", ffprobe: "/usr/local/bin/ffprobe" });
 

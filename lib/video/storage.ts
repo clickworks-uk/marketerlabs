@@ -95,13 +95,13 @@ export async function readStored(key: string, driver: StorageDriver): Promise<Bu
   /* Resolved and checked, so a crafted key cannot escape the media root. */
   const path = resolve(join(MEDIA_ROOT, key));
   if (!path.startsWith(MEDIA_ROOT)) throw new Error("Refused: that path is outside the media directory.");
-  return readFile(path);
+  return readFile(/* turbopackIgnore: true */ path);
 }
 
 export async function sizeOf(key: string, driver: StorageDriver): Promise<number | undefined> {
   if (driver === "blob") return undefined;
   try {
-    return (await stat(join(MEDIA_ROOT, key))).size;
+    return (await stat(/* turbopackIgnore: true */ join(MEDIA_ROOT, key))).size;
   } catch {
     return undefined;
   }
