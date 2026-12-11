@@ -76,6 +76,13 @@ export const NAV_SECTIONS: {
     ],
   },
   {
+    label: "Paid",
+    items: [
+      { href: "/paid", label: "Campaigns", hint: "Plan, pace and test" },
+      { href: "/paid/pipeline", label: "Spend to Pipeline", hint: "What the spend produced" },
+    ],
+  },
+  {
     label: "Search",
     items: [
       { href: "/seo", label: "Search Visibility", hint: "Sites, crawls and what was actually read" },

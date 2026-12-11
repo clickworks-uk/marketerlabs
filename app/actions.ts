@@ -6,6 +6,11 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   activities,
+  adAccounts,
+  adCampaigns,
+  adConversions,
+  adCreatives,
+  adSpend,
   auditLog,
   brandClaims,
   brandPillars,
@@ -28,6 +33,7 @@ import {
   contentTopics,
   contentVersions,
   costRates,
+  creativeResults,
   creditTransactions,
   dataPoints,
   deals,
@@ -73,6 +79,9 @@ import {
 import { rateLookup } from "@/lib/services/clients";
 import { maySend, saveReport } from "@/lib/services/client-reports";
 import { runCrawl } from "@/lib/services/seo";
+import { AD_OBJECTIVES, AD_PLATFORMS } from "@/lib/db/schema/paid";
+import { reviewAgainstBrand } from "@/lib/ai/brand-review";
+import { brandIntelligence } from "@/lib/services/brand";
 import { importResults, runSearch, saveSearch } from "@/lib/services/prospecting";
 import {
   prepareCsvJob,
@@ -3301,4 +3310,291 @@ export async function setKeywordTargetAction(form: FormData): Promise<void> {
     .where(and(eq(seoKeywords.organisationId, session.organisationId), eq(seoKeywords.id, keywordId)));
 
   revalidatePath("/seo/keywords");
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Paid Advertising                                                          */
+/* -------------------------------------------------------------------------- */
+
+export async function saveAdAccountAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const db = await getDb();
+
+  const name = text(form, "name");
+  const platformRaw = text(form, "platform") ?? "other";
+  if (!name) return fail("An account needs a name.");
+  const platform = (AD_PLATFORMS as readonly string[]).includes(platformRaw)
+    ? (platformRaw as (typeof AD_PLATFORMS)[number])
+    : "other";
+
+  await db
+    .insert(adAccounts)
+    .values({
+      organisationId: session.organisationId,
+      name,
+      platform,
+      externalId: text(form, "externalId") ?? null,
+      clientId: text(form, "clientId") ?? null,
+      /*
+       * Never set true here. Syncing means an adapter is pulling figures, and
+       * claiming it when nothing is connected would make typed-in numbers
+       * look like platform ones.
+       */
+      isSynced: false,
+    })
+    .onConflictDoNothing();
+
+  revalidatePath("/paid");
+  return {
+    ok: true,
+    message: `${name} added. Figures are typed in until an adapter for ${platform.replace(/_/g, " ")} is connected, and are labelled that way wherever they appear.`,
+  };
+}
+
+export async function saveAdCampaignAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const db = await getDb();
+
+  const accountId = text(form, "accountId");
+  const name = text(form, "name");
+  const budgetPounds = number(form, "budget");
+  const startsOn = text(form, "startsOn");
+  if (!accountId || !name || budgetPounds === undefined || !startsOn) {
+    return fail("A campaign needs an account, a name, a budget and a start date.");
+  }
+
+  const objectiveRaw = text(form, "objective") ?? "leads";
+  const objective = (AD_OBJECTIVES as readonly string[]).includes(objectiveRaw)
+    ? (objectiveRaw as (typeof AD_OBJECTIVES)[number])
+    : "leads";
+  const maxCpa = number(form, "maxCostPerConversion");
+
+  const [campaign] = await db
+    .insert(adCampaigns)
+    .values({
+      organisationId: session.organisationId,
+      accountId,
+      clientId: text(form, "clientId") ?? null,
+      name,
+      objective,
+      budget: Math.round(budgetPounds * 100),
+      dailyBudget: number(form, "dailyBudget") !== undefined ? Math.round((number(form, "dailyBudget") as number) * 100) : null,
+      startsOn: new Date(startsOn),
+      endsOn: text(form, "endsOn") ? new Date(text(form, "endsOn") as string) : null,
+      audience: text(form, "audience") ?? null,
+      landingUrl: text(form, "landingUrl") ?? null,
+      targetConversions: number(form, "targetConversions") ?? null,
+      maxCostPerConversion: maxCpa !== undefined ? Math.round(maxCpa * 100) : null,
+      createdByUserId: session.userId,
+    })
+    .returning({ id: adCampaigns.id });
+
+  revalidatePath("/paid");
+  return { ok: true, message: `${name} planned.`, data: { campaignId: campaign.id } };
+}
+
+export async function setCampaignStateAction(form: FormData): Promise<void> {
+  const session = await requireSession();
+  const db = await getDb();
+  const campaignId = text(form, "campaignId");
+  const state = text(form, "state");
+  if (!campaignId || !state) return;
+
+  await db
+    .update(adCampaigns)
+    .set({ state: state as "live", updatedAt: new Date() })
+    .where(and(eq(adCampaigns.organisationId, session.organisationId), eq(adCampaigns.id, campaignId)));
+
+  revalidatePath(`/paid/${campaignId}`);
+  revalidatePath("/paid");
+}
+
+/**
+ * Adds a creative and checks its copy against the brand, as outbound copy is.
+ *
+ * An advert is the most public thing the business writes, so it gets the same
+ * claims gate as a cold email rather than a lighter one.
+ */
+export async function saveCreativeAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const db = await getDb();
+
+  const campaignId = text(form, "campaignId");
+  const label = text(form, "label");
+  if (!campaignId || !label) return fail("A variant needs a campaign and a label.");
+
+  const headline = text(form, "headline") ?? "";
+  const body = text(form, "body") ?? "";
+  const copy = [headline, body].filter(Boolean).join("\n\n");
+
+  const review = copy.trim()
+    ? await reviewAgainstBrand(copy, await brandReviewContext(session.organisationId))
+    : undefined;
+
+  await db.insert(adCreatives).values({
+    organisationId: session.organisationId,
+    campaignId,
+    label,
+    headline: headline || null,
+    body: body || null,
+    callToAction: text(form, "callToAction") ?? null,
+    brandCheckedAt: review ? new Date() : null,
+    brandFindings: review
+      ? review.findings
+          .filter((f) => f.kind !== "good")
+          .map((f) => ({ severity: f.severity, title: f.title, detail: f.detail }))
+      : [],
+  });
+
+  revalidatePath(`/paid/${campaignId}`);
+
+  const critical = review?.findings.filter((f) => f.severity === "critical").length ?? 0;
+  return {
+    ok: true,
+    message: critical
+      ? `Added, but the copy makes ${critical} ${critical === 1 ? "claim" : "claims"} your claims library does not support. An advert is the most public thing you write, so fix it before running it.`
+      : review
+        ? "Added and checked against your brand. Nothing unsupported in the copy."
+        : "Added.",
+  };
+}
+
+export async function setCreativeStateAction(form: FormData): Promise<void> {
+  const session = await requireSession();
+  const db = await getDb();
+  const creativeId = text(form, "creativeId");
+  const state = text(form, "state");
+  if (!creativeId || !state) return;
+
+  await db
+    .update(adCreatives)
+    .set({
+      state: state as "running",
+      retiredReason: state === "retired" ? text(form, "retiredReason") ?? "Retired by hand" : null,
+    })
+    .where(and(eq(adCreatives.organisationId, session.organisationId), eq(adCreatives.id, creativeId)));
+
+  const campaignId = text(form, "campaignId");
+  if (campaignId) revalidatePath(`/paid/${campaignId}`);
+}
+
+/** Records a day of spend. The source is required, never defaulted. */
+export async function recordSpendAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const db = await getDb();
+
+  const campaignId = text(form, "campaignId");
+  const day = text(form, "day");
+  const spendPounds = number(form, "spend");
+  if (!campaignId || !day || spendPounds === undefined) {
+    return fail("A day of spend needs a campaign, a date and an amount.");
+  }
+
+  const values = {
+    spend: Math.round(spendPounds * 100),
+    impressions: number(form, "impressions") ?? 0,
+    clicks: number(form, "clicks") ?? 0,
+    conversions: number(form, "conversions") ?? 0,
+  };
+
+  await db
+    .insert(adSpend)
+    .values({
+      organisationId: session.organisationId,
+      campaignId,
+      day: new Date(day),
+      ...values,
+      // Typed in, because nothing is connected. Said so rather than assumed.
+      source: "entered_by_hand",
+      recordedByUserId: session.userId,
+    })
+    .onConflictDoUpdate({
+      target: [adSpend.campaignId, adSpend.day, adSpend.source],
+      set: values,
+    });
+
+  revalidatePath(`/paid/${campaignId}`);
+  revalidatePath("/paid");
+  return { ok: true, message: `Recorded for ${day}, marked as typed in.` };
+}
+
+/** Records what one variant did, for the test. */
+export async function recordCreativeResultAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const db = await getDb();
+
+  const creativeId = text(form, "creativeId");
+  const from = text(form, "measuredFrom");
+  const to = text(form, "measuredTo");
+  if (!creativeId || !from || !to) return fail("A result needs a variant and the period it covers.");
+
+  const values = {
+    impressions: number(form, "impressions") ?? 0,
+    clicks: number(form, "clicks") ?? 0,
+    conversions: number(form, "conversions") ?? 0,
+    spend: number(form, "spend") !== undefined ? Math.round((number(form, "spend") as number) * 100) : 0,
+  };
+
+  await db
+    .insert(creativeResults)
+    .values({
+      organisationId: session.organisationId,
+      creativeId,
+      ...values,
+      source: "entered_by_hand",
+      measuredFrom: new Date(from),
+      measuredTo: new Date(to),
+    })
+    .onConflictDoUpdate({
+      target: [creativeResults.creativeId, creativeResults.measuredFrom, creativeResults.measuredTo, creativeResults.source],
+      set: values,
+    });
+
+  const campaignId = text(form, "campaignId");
+  if (campaignId) revalidatePath(`/paid/${campaignId}`);
+  return { ok: true, message: "Recorded. The test will say whether it can yet tell the variants apart." };
+}
+
+/** Ties a deal to a campaign, by hand, with the basis recorded. */
+export async function linkConversionAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const db = await getDb();
+
+  const campaignId = text(form, "campaignId");
+  const dealId = text(form, "dealId");
+  if (!campaignId || !dealId) return fail("Choose a campaign and a deal.");
+
+  const basisRaw = text(form, "basis") ?? "manual_match";
+  const basis = (["told_us", "form_reference", "manual_match"] as const).includes(basisRaw as "told_us")
+    ? (basisRaw as "told_us")
+    : "manual_match";
+
+  await db.insert(adConversions).values({
+    organisationId: session.organisationId,
+    campaignId,
+    dealId,
+    basis,
+    note: text(form, "note") ?? null,
+    recordedByUserId: session.userId,
+  });
+
+  revalidatePath(`/paid/${campaignId}`);
+  revalidatePath("/paid/pipeline");
+  return { ok: true, message: "Linked, with how you know recorded alongside it." };
+}
+
+
+/** The brand review context, as the brand and content screens build it. */
+async function brandReviewContext(organisationId: string) {
+  const brand = await brandIntelligence(organisationId);
+  return {
+    substantiatedClaims: brand.usableClaims.map((c) => c.claim),
+    unsubstantiatedClaims: brand.claims.filter((c) => c.status !== "substantiated").map((c) => c.claim),
+    prohibitedTerms: brand.profile?.prohibitedClaims ?? [],
+    voiceAxes: brand.voice?.axes ?? [],
+    voiceMeasurements: brand.voice?.measurements ?? undefined,
+    preferredTerms: brand.voice?.preferredTerms ?? [],
+    avoidedTerms: brand.voice?.avoidedTerms ?? [],
+    companyName: brand.profile?.companyName ?? "the business",
+  };
 }

@@ -9,3 +9,4 @@ export * from "./schema/revenue";
 export * from "./schema/content";
 export * from "./schema/clients";
 export * from "./schema/seo";
+export * from "./schema/paid";
