@@ -43,6 +43,13 @@
       "when": 1797006626734,
       "tag": "0005_content_outline_flag",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797007638527,
+      "tag": "0006_client_delivery",
+      "breakpoints": true
     }
   ]
 }

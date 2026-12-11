@@ -76,6 +76,13 @@ export const NAV_SECTIONS: {
     ],
   },
   {
+    label: "Clients",
+    items: [
+      { href: "/clients", label: "Clients", hint: "Who you work for and what is owed" },
+      { href: "/clients/profitability", label: "Profitability", hint: "Value against cost to serve" },
+    ],
+  },
+  {
     label: "Settings",
     items: [
       { href: "/settings/services", label: "Services", hint: "What you sell, and what may be quoted" },

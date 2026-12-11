@@ -17,6 +17,8 @@ import {
   campaigns,
   companies,
   competitors,
+  clientReports,
+  clients,
   complianceSettings,
   contacts,
   contentBriefs,
@@ -25,9 +27,11 @@ import {
   contentPieces,
   contentTopics,
   contentVersions,
+  costRates,
   creditTransactions,
   dataPoints,
   deals,
+  deliverables,
   dsarRequests,
   exclusionEntries,
   exclusionLists,
@@ -39,6 +43,7 @@ import {
   notes,
   prospectListMembers,
   prospectLists,
+  retainers,
   revenueSnapshots,
   revenueTargets,
   sendingDomains,
@@ -46,12 +51,14 @@ import {
   stageProbabilities,
   stepVariants,
   tasks,
+  timeEntries,
   threads,
   unsubscribeTokens,
 } from "@/lib/db/schema";
 import { CAPABILITIES, can, requireSession } from "@/lib/services/session";
 import { humanise } from "@/lib/format";
 import { CONTENT_FORMATS } from "@/lib/db/schema/content";
+import { DELIVERABLE_STATES, type DeliverableState } from "@/lib/db/schema/clients";
 import { countWords } from "@/lib/ai/content";
 import {
   draftPiece,
@@ -61,6 +68,8 @@ import {
   reviewPiece,
   snapshotAllowedClaims,
 } from "@/lib/services/content";
+import { rateLookup } from "@/lib/services/clients";
+import { maySend, saveReport } from "@/lib/services/client-reports";
 import { importResults, runSearch, saveSearch } from "@/lib/services/prospecting";
 import {
   prepareCsvJob,
@@ -2833,4 +2842,326 @@ export async function recordMetricAction(_prev: ActionState, form: FormData): Pr
 
   revalidatePath("/content/performance");
   return { ok: true, message: `Recorded, marked as ${reliability.replace(/_/g, " ")}.` };
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Client Delivery                                                           */
+/* -------------------------------------------------------------------------- */
+
+/** Turns a company you already hold into a client. Never duplicates it. */
+export async function createClientAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const db = await getDb();
+
+  const companyId = text(form, "companyId");
+  if (!companyId) return fail("Choose the company this client is.");
+
+  const [company] = await db
+    .select({ id: companies.id, name: companies.name })
+    .from(companies)
+    .where(and(eq(companies.organisationId, session.organisationId), eq(companies.id, companyId)))
+    .limit(1);
+  if (!company) return fail("No such company.");
+
+  const existing = await db
+    .select({ id: clients.id })
+    .from(clients)
+    .where(and(eq(clients.organisationId, session.organisationId), eq(clients.companyId, companyId)))
+    .limit(1);
+  if (existing[0]) return fail(`${company.name} is already a client.`);
+
+  const statusRaw = text(form, "status") ?? "active";
+  const started = text(form, "startedAt");
+
+  const [client] = await db
+    .insert(clients)
+    .values({
+      organisationId: session.organisationId,
+      companyId,
+      status: statusRaw as "active",
+      startedAt: started ? new Date(started) : new Date(),
+      accountManagerId: session.userId,
+    })
+    .returning({ id: clients.id });
+
+  /* Mark the company so prospecting stops treating them as a lead. */
+  await db.update(companies).set({ isCustomer: true, updatedAt: new Date() }).where(eq(companies.id, companyId));
+
+  revalidatePath("/clients");
+  return { ok: true, message: `${company.name} is now a client.`, data: { clientId: client.id } };
+}
+
+/** Records how the relationship actually feels. Never computed from activity. */
+export async function setClientHealthAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const db = await getDb();
+  const clientId = text(form, "clientId");
+  const health = text(form, "health");
+  if (!clientId || !health) return fail("Pick a client and a reading.");
+
+  await db
+    .update(clients)
+    .set({
+      health: health as "good",
+      healthNote: text(form, "healthNote") ?? null,
+      healthAssessedAt: new Date(),
+      healthAssessedByUserId: session.userId,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(clients.organisationId, session.organisationId), eq(clients.id, clientId)));
+
+  revalidatePath(`/clients/${clientId}`);
+  return { ok: true, message: `Recorded by ${session.userName}.` };
+}
+
+export async function saveRetainerAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  if (!can(session, CAPABILITIES.manageForecast)) return fail("You cannot change retainers.");
+  const db = await getDb();
+
+  const clientId = text(form, "clientId");
+  const name = text(form, "name");
+  const amountPounds = number(form, "amount");
+  const startsOn = text(form, "startsOn");
+  if (!clientId || !name || amountPounds === undefined || !startsOn) {
+    return fail("A retainer needs a client, a name, a value and a start date.");
+  }
+
+  const includedHoursRaw = text(form, "includedHours");
+  const lines = (key: string) =>
+    (form.get(key) as string | null)?.split("\n").map((l) => l.trim()).filter(Boolean) ?? [];
+
+  await db.insert(retainers).values({
+    organisationId: session.organisationId,
+    clientId,
+    name,
+    // Held in pence so no retainer total ever drifts by a penny.
+    amount: Math.round(amountPounds * 100),
+    currency: text(form, "currency") ?? "GBP",
+    billingPeriod: (text(form, "billingPeriod") ?? "monthly") as "monthly",
+    /*
+     * Blank means scoped by deliverable, which is not the same as zero hours.
+     * Zero would make the client permanently over their allowance.
+     */
+    includedHours: includedHoursRaw ? Number(includedHoursRaw) : null,
+    scope: lines("scope"),
+    outOfScope: lines("outOfScope"),
+    startsOn: new Date(startsOn),
+    endsOn: text(form, "endsOn") ? new Date(text(form, "endsOn") as string) : null,
+    serviceId: text(form, "serviceId") ?? null,
+  });
+
+  revalidatePath(`/clients/${clientId}`);
+  return {
+    ok: true,
+    message: includedHoursRaw
+      ? `Retainer saved with ${includedHoursRaw} hours included.`
+      : "Retainer saved, scoped by deliverable rather than by time. No hours allowance will be reported against it.",
+  };
+}
+
+export async function saveDeliverableAction(form: FormData): Promise<void> {
+  const session = await requireSession();
+  const db = await getDb();
+  const clientId = text(form, "clientId");
+  const title = text(form, "title");
+  if (!clientId || !title) return;
+
+  const deliverableId = text(form, "deliverableId");
+  const stateRaw = text(form, "state") ?? "planned";
+  const state: DeliverableState = (DELIVERABLE_STATES as readonly string[]).includes(stateRaw)
+    ? (stateRaw as DeliverableState)
+    : "planned";
+  const chargePounds = number(form, "additionalCharge");
+
+  const values = {
+    title,
+    description: text(form, "description") ?? null,
+    state,
+    inScope: form.get("inScope") !== "off",
+    additionalCharge: chargePounds !== undefined ? Math.round(chargePounds * 100) : null,
+    dueOn: text(form, "dueOn") ? new Date(text(form, "dueOn") as string) : null,
+    deliveredAt: state === "delivered" ? new Date() : null,
+    contentPieceId: text(form, "contentPieceId") ?? null,
+    externalUrl: text(form, "externalUrl") ?? null,
+    updatedAt: new Date(),
+  };
+
+  if (deliverableId) {
+    /* Keep the original delivery date if it was already delivered. */
+    const [existing] = await db
+      .select({ deliveredAt: deliverables.deliveredAt })
+      .from(deliverables)
+      .where(and(eq(deliverables.organisationId, session.organisationId), eq(deliverables.id, deliverableId)))
+      .limit(1);
+    await db
+      .update(deliverables)
+      .set({ ...values, deliveredAt: existing?.deliveredAt ?? values.deliveredAt })
+      .where(and(eq(deliverables.organisationId, session.organisationId), eq(deliverables.id, deliverableId)));
+  } else {
+    await db.insert(deliverables).values({
+      organisationId: session.organisationId,
+      clientId,
+      retainerId: text(form, "retainerId") ?? null,
+      ownerUserId: session.userId,
+      ...values,
+    });
+  }
+
+  revalidatePath(`/clients/${clientId}`);
+}
+
+/**
+ * Logs time, freezing the cost rate as at this moment.
+ *
+ * Stored on the entry so last year's profitability does not move when
+ * somebody's rate changes.
+ */
+export async function logTimeAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const db = await getDb();
+
+  const clientId = text(form, "clientId");
+  const hours = number(form, "hours");
+  const workedOn = text(form, "workedOn");
+  if (!clientId || hours === undefined || !workedOn) return fail("Time needs a client, hours and a date.");
+  if (hours <= 0) return fail("Hours must be more than zero.");
+
+  const rates = await rateLookup(session.organisationId);
+  const rate = rates.forUser(session.userId);
+
+  await db.insert(timeEntries).values({
+    organisationId: session.organisationId,
+    clientId,
+    deliverableId: text(form, "deliverableId") ?? null,
+    userId: session.userId,
+    minutes: Math.round(hours * 60),
+    workedOn: new Date(workedOn),
+    description: text(form, "description") ?? null,
+    isBillable: form.get("isBillable") !== "off",
+    costRateAtEntry: rate ?? null,
+  });
+
+  revalidatePath(`/clients/${clientId}`);
+  revalidatePath("/clients/profitability");
+  return {
+    ok: true,
+    message: rate
+      ? `${hours} ${hours === 1 ? "hour" : "hours"} logged at the rate on file.`
+      : `${hours} ${hours === 1 ? "hour" : "hours"} logged. No cost rate is on file for you, so this time cannot be costed and margin will stay withheld.`,
+  };
+}
+
+export async function saveCostRateAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  if (!can(session, CAPABILITIES.manageForecast)) return fail("You cannot set cost rates.");
+  const db = await getDb();
+
+  const hourly = number(form, "hourlyCost");
+  if (hourly === undefined || hourly <= 0) return fail("An hourly cost is needed.");
+
+  const userId = text(form, "userId");
+  await db.insert(costRates).values({
+    organisationId: session.organisationId,
+    userId: userId ?? null,
+    isDefault: !userId,
+    hourlyCost: Math.round(hourly * 100),
+    note: text(form, "note") ?? null,
+  });
+
+  revalidatePath("/clients/profitability");
+  return {
+    ok: true,
+    message: userId
+      ? "Rate saved for that person. It applies to time logged from now on."
+      : "Default rate saved. Time logged by anyone without their own rate will use it.",
+  };
+}
+
+/** Builds a report from what is on record and keeps it as built. */
+export async function buildClientReportAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const clientId = text(form, "clientId");
+  const from = text(form, "periodStart");
+  const to = text(form, "periodEnd");
+  if (!clientId || !from || !to) return fail("A report needs a client and a period.");
+
+  const periodStart = new Date(from);
+  const periodEnd = new Date(to);
+  if (periodEnd < periodStart) return fail("The period must end after it starts.");
+
+  const result = await saveReport({
+    organisationId: session.organisationId,
+    clientId,
+    title: text(form, "title") ?? `Report, ${from} to ${to}`,
+    from: periodStart,
+    to: periodEnd,
+    commentary: text(form, "commentary"),
+    userId: session.userId,
+  });
+
+  revalidatePath(`/clients/${clientId}`);
+  return {
+    ok: true,
+    message: `Report built from ${result.sections} ${result.sections === 1 ? "section" : "sections"} of recorded data. It also records ${result.withheld} ${result.withheld === 1 ? "thing it declined" : "things it declined"} to report, and why.`,
+    data: { reportId: result.reportId },
+  };
+}
+
+export async function approveClientReportAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  if (!can(session, CAPABILITIES.approveReplies)) return fail("You cannot approve client reports.");
+  const db = await getDb();
+  const reportId = text(form, "reportId");
+  if (!reportId) return fail("No report given.");
+
+  await db
+    .update(clientReports)
+    .set({ state: "approved", approvedByUserId: session.userId, approvedAt: new Date() })
+    .where(and(eq(clientReports.organisationId, session.organisationId), eq(clientReports.id, reportId)));
+
+  revalidatePath(`/clients/reports/${reportId}`);
+  return { ok: true, message: `Approved by ${session.userName}.` };
+}
+
+/**
+ * Records that a report went out.
+ *
+ * The gate is enforced here. The platform does not send it: there is no
+ * client-facing delivery channel yet, and claiming to have sent something it
+ * did not send would be worse than asking you to send it yourself.
+ */
+export async function markReportSentAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const db = await getDb();
+  const reportId = text(form, "reportId");
+  if (!reportId) return fail("No report given.");
+
+  const [report] = await db
+    .select()
+    .from(clientReports)
+    .where(and(eq(clientReports.organisationId, session.organisationId), eq(clientReports.id, reportId)))
+    .limit(1);
+  if (!report) return fail("No such report.");
+
+  const gate = maySend(report);
+  if (!gate.allowed) return fail(`Not recorded as sent. ${gate.reasons.join(" ")}`);
+
+  await db
+    .update(clientReports)
+    .set({ state: "sent", sentAt: new Date(), sentTo: text(form, "sentTo") ?? null })
+    .where(eq(clientReports.id, reportId));
+
+  await db.insert(auditLog).values({
+    organisationId: session.organisationId,
+    actorType: "user",
+    actorId: session.userId,
+    action: "client_report.sent",
+    entityType: "client_report",
+    entityId: reportId,
+    detail: { title: report.title, sentTo: text(form, "sentTo") },
+  });
+
+  revalidatePath(`/clients/reports/${reportId}`);
+  return { ok: true, message: "Recorded as sent." };
 }
