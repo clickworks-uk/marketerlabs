@@ -15,6 +15,7 @@ export type Database = PostgresJsDatabase<typeof schema>;
  */
 const globalForDb = globalThis as unknown as {
   __marketerlabsDb?: Promise<Database>;
+  __marketerlabsReady?: Promise<void>;
 };
 
 async function createClient(): Promise<Database> {
@@ -38,13 +39,60 @@ async function createClient(): Promise<Database> {
     import("drizzle-orm/pglite"),
     import("@electric-sql/pglite"),
   ]);
-  const client = await PGlite.create({ dataDir: config.embeddedDbPath });
-  return drizzle(client, { schema }) as unknown as Database;
+
+  /*
+   * On a serverless host there is no writable project directory and nothing
+   * survives between cold starts, so the embedded database runs in memory and
+   * is built from the migrations on first use. That is a real, working
+   * database for the life of the instance and it is NOT persistence: the app
+   * says so on every screen rather than letting someone enter a week of data
+   * and lose it. Setting DATABASE_URL replaces all of this.
+   */
+  const client = config.ephemeralDatabase
+    ? await PGlite.create()
+    : await PGlite.create({ dataDir: config.embeddedDbPath });
+  const db = drizzle(client, { schema }) as unknown as Database;
+
+  return db;
 }
+
+/**
+ * Builds the schema and sample data for an in-memory database.
+ *
+ * Uses Drizzle's own migrator against the same `drizzle` folder a hosted
+ * install uses, so a deployed preview cannot drift from a real one.
+ */
+async function buildEphemeral(db: Database): Promise<void> {
+  const { migrate } = await import("drizzle-orm/pglite/migrator");
+  await migrate(db as never, { migrationsFolder: "./drizzle" });
+  const { seed } = await import("./seed");
+  await seed();
+}
+
+/**
+ * True while the in-memory database is being built.
+ *
+ * `seed()` calls `getDb()` itself. Without this flag that call would await
+ * the very promise the seeding is part of, and the process would hang with
+ * no error — which is exactly what it did. While the build is running, a
+ * re-entrant call gets the live connection instead of the readiness gate.
+ */
+let building = false;
 
 export function getDb(): Promise<Database> {
   globalForDb.__marketerlabsDb ??= createClient();
-  return globalForDb.__marketerlabsDb;
+  if (!config.ephemeralDatabase || building) return globalForDb.__marketerlabsDb;
+
+  globalForDb.__marketerlabsReady ??= globalForDb.__marketerlabsDb.then(async (db) => {
+    building = true;
+    try {
+      await buildEphemeral(db);
+    } finally {
+      building = false;
+    }
+  });
+
+  return globalForDb.__marketerlabsReady.then(() => globalForDb.__marketerlabsDb as Promise<Database>);
 }
 
 export { schema };

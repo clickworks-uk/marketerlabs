@@ -44,3 +44,6 @@ next-env.d.ts
 /data/pglite
 .env
 .env*.local
+
+# Uploaded media for the video studio
+/data/media

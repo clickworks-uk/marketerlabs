@@ -60,6 +60,8 @@ import {
   stepVariants,
   tasks,
   timeEntries,
+  videoPlacements,
+  videoProjects,
   threads,
   unsubscribeTokens,
 } from "@/lib/db/schema";
@@ -79,6 +81,12 @@ import {
 import { rateLookup } from "@/lib/services/clients";
 import { maySend, saveReport } from "@/lib/services/client-reports";
 import { runCrawl } from "@/lib/services/seo";
+import {
+  createStyleFromReference,
+  ingestAsset,
+  runRender,
+  setCaptions,
+} from "@/lib/services/video";
 import { AD_OBJECTIVES, AD_PLATFORMS } from "@/lib/db/schema/paid";
 import { reviewAgainstBrand } from "@/lib/ai/brand-review";
 import { brandIntelligence } from "@/lib/services/brand";
@@ -3596,5 +3604,203 @@ async function brandReviewContext(organisationId: string) {
     preferredTerms: brand.voice?.preferredTerms ?? [],
     avoidedTerms: brand.voice?.avoidedTerms ?? [],
     companyName: brand.profile?.companyName ?? "the business",
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Video Studio                                                              */
+/* -------------------------------------------------------------------------- */
+
+const MAX_UPLOAD_BYTES = 200 * 1024 * 1024;
+
+/** Takes an upload, stores it and probes it. */
+export async function uploadAssetAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return fail("Choose a file to upload.");
+  if (file.size > MAX_UPLOAD_BYTES) {
+    return fail(`That file is ${(file.size / 1_048_576).toFixed(0)} MB. The limit here is 200 MB.`);
+  }
+
+  const kindRaw = text(form, "kind") ?? "source";
+  const kind = (["source", "b_roll", "sound_effect", "reference"] as const).includes(kindRaw as "source")
+    ? (kindRaw as "source")
+    : "source";
+
+  const result = await ingestAsset({
+    organisationId: session.organisationId,
+    userId: session.userId,
+    clientId: text(form, "clientId"),
+    kind,
+    filename: file.name,
+    mimeType: file.type || undefined,
+    data: Buffer.from(await file.arrayBuffer()),
+  });
+
+  revalidatePath("/video");
+  revalidatePath("/video/library");
+
+  if (!result.probe.ok) {
+    return {
+      ok: true,
+      message: `Stored, but it could not be read: ${result.probe.error} Nothing will be concluded about its contents.`,
+    };
+  }
+  const bits = [
+    result.probe.durationSeconds ? `${result.probe.durationSeconds.toFixed(1)}s` : undefined,
+    result.probe.width && result.probe.height ? `${result.probe.width}×${result.probe.height}` : undefined,
+    result.probe.hasAudio === "yes" ? "with audio" : "no audio",
+  ].filter(Boolean);
+  return { ok: true, message: `${file.name} stored and read: ${bits.join(", ")}.`, data: result };
+}
+
+/** Measures a reference and saves the result as a style. */
+export async function analyseReferenceAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const assetId = text(form, "assetId");
+  const name = text(form, "name");
+  if (!assetId || !name) return fail("Choose a reference and give the style a name.");
+
+  const { analysis } = await createStyleFromReference({
+    organisationId: session.organisationId,
+    assetId,
+    name,
+    userId: session.userId,
+  });
+
+  revalidatePath("/video/styles");
+  if (!analysis.ok) {
+    return fail(`The reference could not be measured: ${analysis.error} The style was saved with no measurements on it.`);
+  }
+  return {
+    ok: true,
+    message: `Measured ${analysis.measurements.length} things about the reference. ${analysis.notCopied.length} things it cannot tell us are recorded on the style and shown wherever it is used.`,
+  };
+}
+
+export async function createVideoProjectAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const db = await getDb();
+  const name = text(form, "name");
+  const sourceAssetId = text(form, "sourceAssetId");
+  if (!name || !sourceAssetId) return fail("An edit needs a name and a source clip.");
+
+  const [project] = await db
+    .insert(videoProjects)
+    .values({
+      organisationId: session.organisationId,
+      name,
+      sourceAssetId,
+      styleId: text(form, "styleId") ?? null,
+      clientId: text(form, "clientId") ?? null,
+      createdByUserId: session.userId,
+    })
+    .returning({ id: videoProjects.id });
+
+  revalidatePath("/video");
+  return { ok: true, message: `"${name}" created.`, data: { projectId: project.id } };
+}
+
+/** Captions from an uploaded subtitle file, or from a typed script. */
+export async function setCaptionsAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const projectId = text(form, "projectId");
+  if (!projectId) return fail("No edit given.");
+
+  const file = form.get("subtitles");
+  const script = text(form, "script");
+
+  let result;
+  if (file instanceof File && file.size > 0) {
+    result = await setCaptions({
+      organisationId: session.organisationId,
+      projectId,
+      from: { kind: "subtitles", content: await file.text() },
+    });
+  } else if (script) {
+    result = await setCaptions({
+      organisationId: session.organisationId,
+      projectId,
+      from: { kind: "script", text: script },
+    });
+  } else {
+    return fail("Upload a subtitle file or type a script.");
+  }
+
+  revalidatePath(`/video/${projectId}`);
+  if (result.error) return fail(result.error);
+
+  const parts = [`${result.count} ${result.count === 1 ? "caption" : "captions"} set.`, result.note];
+  if (result.skipped.length) {
+    parts.push(`${result.skipped.length} ${result.skipped.length === 1 ? "line" : "lines"} could not be read and were left out rather than guessed at.`);
+  }
+  return { ok: true, message: parts.filter(Boolean).join(" ") };
+}
+
+/** Places B-roll or a sound effect at a moment in the edit. */
+export async function addPlacementAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const db = await getDb();
+  const projectId = text(form, "projectId");
+  const assetId = text(form, "assetId");
+  const kindRaw = text(form, "kind");
+  if (!projectId || !assetId || !kindRaw) return fail("Choose something to place.");
+  const kind = kindRaw === "b_roll" ? "b_roll" : "sound_effect";
+
+  const atSeconds = number(form, "atSeconds") ?? 0;
+  const durationSeconds = number(form, "durationSeconds");
+
+  await db.insert(videoPlacements).values({
+    organisationId: session.organisationId,
+    projectId,
+    assetId,
+    kind,
+    atMs: Math.max(0, Math.round(atSeconds * 1000)),
+    durationMs: durationSeconds !== undefined ? Math.round(durationSeconds * 1000) : null,
+    gain: number(form, "gain") ?? 1,
+  });
+
+  revalidatePath(`/video/${projectId}`);
+  return {
+    ok: true,
+    message:
+      kind === "b_roll"
+        ? `B-roll will be cut in at ${atSeconds}s. It is padded to your clip's frame, never cropped.`
+        : `Sound effect placed at ${atSeconds}s.`,
+  };
+}
+
+export async function removePlacementAction(form: FormData): Promise<void> {
+  const session = await requireSession();
+  const db = await getDb();
+  const placementId = text(form, "placementId");
+  const projectId = text(form, "projectId");
+  if (!placementId) return;
+  await db
+    .delete(videoPlacements)
+    .where(and(eq(videoPlacements.organisationId, session.organisationId), eq(videoPlacements.id, placementId)));
+  if (projectId) revalidatePath(`/video/${projectId}`);
+}
+
+/** Renders. Long-running by nature; the outcome is recorded either way. */
+export async function renderProjectAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const projectId = text(form, "projectId");
+  if (!projectId) return fail("No edit given.");
+
+  const result = await runRender({
+    organisationId: session.organisationId,
+    projectId,
+    userId: session.userId,
+  });
+
+  revalidatePath(`/video/${projectId}`);
+  if (!result.ok) return fail(result.reason ?? "The render failed. The command and log are on the render below.");
+
+  return {
+    ok: true,
+    message: `Rendered in ${((result.elapsedMs ?? 0) / 1000).toFixed(1)}s: ${result.durationSeconds?.toFixed(1) ?? "?"}s long${
+      result.lufs !== undefined ? `, measured at ${result.lufs} LUFS` : ""
+    }.`,
   };
 }

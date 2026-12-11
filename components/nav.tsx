@@ -76,6 +76,14 @@ export const NAV_SECTIONS: {
     ],
   },
   {
+    label: "Video",
+    items: [
+      { href: "/video", label: "Video Studio", hint: "Edits, footage and renders" },
+      { href: "/video/styles", label: "Reference Styles", hint: "What a reference can and cannot tell you" },
+      { href: "/video/library", label: "Media Library", hint: "Everything uploaded, and what was read from it" },
+    ],
+  },
+  {
     label: "Paid",
     items: [
       { href: "/paid", label: "Campaigns", hint: "Plan, pace and test" },

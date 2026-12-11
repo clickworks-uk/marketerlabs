@@ -389,27 +389,36 @@ export async function seed(): Promise<void> {
   );
 
   /* --- Sending infrastructure --- */
+  /*
+   * gmail.com is recorded as a primary business domain, which it is. That
+   * makes the send engine's primary-domain protection fire on this mailbox
+   * rather than treating it as a dedicated outbound domain, which is the
+   * honest reading: cold outbound from the address you also use for real
+   * correspondence puts that correspondence at risk, and Gmail's own sending
+   * limits are far below what a campaign assumes.
+   */
   const [domain] = await db
     .insert(sendingDomains)
     .values({
       organisationId: organisation.id,
-      domain: "outbound.clickworks.example",
-      purpose: "dedicated_outbound",
-      isPrimaryBusinessDomain: false,
+      domain: "gmail.com",
+      purpose: "primary_business",
+      isPrimaryBusinessDomain: true,
     })
     .returning();
 
   await db.insert(mailboxes).values({
     organisationId: organisation.id,
     domainId: domain.id,
-    provider: "smtp",
-    fromAddress: "sam@outbound.clickworks.example",
-    fromName: "Sam at Clickworks",
-    replyToAddress: "sam@clickworks.example",
+    provider: "google",
+    fromAddress: "getclickworks@gmail.com",
+    fromName: "Clickworks",
+    replyToAddress: "getclickworks@gmail.com",
     // Disconnected on purpose: a seeded install should not look ready to send.
     status: "disconnected",
-    dailySendLimit: 30,
-    minSecondsBetweenSends: 240,
+    // Gmail's own limit is far lower than a dedicated domain's would be.
+    dailySendLimit: 20,
+    minSecondsBetweenSends: 300,
   });
 
   /* --- Availability --- */

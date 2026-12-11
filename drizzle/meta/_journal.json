@@ -64,6 +64,13 @@
       "when": 1797022935982,
       "tag": "0008_paid_advertising",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797024070844,
+      "tag": "0009_video_studio",
+      "breakpoints": true
     }
   ]
 }

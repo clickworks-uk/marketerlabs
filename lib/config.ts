@@ -13,6 +13,12 @@ export const config = {
   databaseUrl: env("DATABASE_URL"),
   /** Directory for the embedded Postgres used when DATABASE_URL is unset. */
   embeddedDbPath: env("MARKETERLABS_PGLITE_PATH") ?? "./data/pglite",
+  /**
+   * True on a host with no writable project directory. The embedded database
+   * then runs in memory, built from the migrations at first use, and the
+   * banner says plainly that nothing entered will survive a restart.
+   */
+  ephemeralDatabase: !env("DATABASE_URL") && Boolean(env("VERCEL") ?? env("MARKETERLABS_EPHEMERAL_DB")),
 
   ai: {
     gatewayApiKey: env("AI_GATEWAY_API_KEY") ?? env("VERCEL_OIDC_TOKEN"),
@@ -49,3 +55,4 @@ export const config = {
 export const aiEnabled = Boolean(config.ai.gatewayApiKey);
 
 export const usingEmbeddedDatabase = !config.databaseUrl;
+export const usingEphemeralDatabase = config.ephemeralDatabase;
