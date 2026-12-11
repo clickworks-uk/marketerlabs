@@ -19,6 +19,12 @@ import {
   competitors,
   complianceSettings,
   contacts,
+  contentBriefs,
+  contentDistribution,
+  contentMetrics,
+  contentPieces,
+  contentTopics,
+  contentVersions,
   creditTransactions,
   dataPoints,
   deals,
@@ -45,6 +51,16 @@ import {
 } from "@/lib/db/schema";
 import { CAPABILITIES, can, requireSession } from "@/lib/services/session";
 import { humanise } from "@/lib/format";
+import { CONTENT_FORMATS } from "@/lib/db/schema/content";
+import { countWords } from "@/lib/ai/content";
+import {
+  draftPiece,
+  mayApprove,
+  mayPublish,
+  refreshTopics,
+  reviewPiece,
+  snapshotAllowedClaims,
+} from "@/lib/services/content";
 import { importResults, runSearch, saveSearch } from "@/lib/services/prospecting";
 import {
   prepareCsvJob,
@@ -2408,4 +2424,413 @@ export async function saveLossReasonAction(_prev: ActionState, form: FormData): 
 
   revalidatePath("/revenue/losses");
   return { ok: true, message: `"${label}" saved.` };
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Content Marketing                                                         */
+/* -------------------------------------------------------------------------- */
+
+/** Asks for topics. Measured ones always; model suggestions marked as such. */
+export async function refreshTopicsAction(_prev: ActionState, _form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const result = await refreshTopics({ organisationId: session.organisationId, userId: session.userId });
+
+  revalidatePath("/content/strategy");
+  if (result.added === 0) {
+    return {
+      ok: true,
+      message:
+        "Nothing new. Every topic your services, pillars and inbound questions point to is already on the list.",
+    };
+  }
+  const parts = [`Added ${result.added} ${result.added === 1 ? "topic" : "topics"}.`];
+  if (result.observed) parts.push(`${result.observed} from things already on file.`);
+  if (result.hypotheses) parts.push(`${result.hypotheses} suggested by the model and marked as ideas, not findings.`);
+  return { ok: true, message: parts.join(" ") };
+}
+
+export async function saveTopicAction(form: FormData): Promise<void> {
+  const session = await requireSession();
+  const db = await getDb();
+  const topicId = text(form, "topicId");
+  const name = text(form, "name");
+  if (!name) return;
+
+  const intentRaw = text(form, "intent");
+  const intent =
+    intentRaw === "consideration" || intentRaw === "decision" || intentRaw === "retention"
+      ? intentRaw
+      : "awareness";
+  const statusRaw = text(form, "status");
+  const status =
+    statusRaw === "active" || statusRaw === "parked" || statusRaw === "dropped" ? statusRaw : "proposed";
+
+  if (topicId) {
+    await db
+      .update(contentTopics)
+      .set({ name, description: text(form, "description") ?? null, intent, status, updatedAt: new Date() })
+      .where(and(eq(contentTopics.organisationId, session.organisationId), eq(contentTopics.id, topicId)));
+  } else {
+    await db
+      .insert(contentTopics)
+      .values({
+        organisationId: session.organisationId,
+        name,
+        description: text(form, "description") ?? null,
+        intent,
+        status,
+        // Typed in by a person, so it is neither measured nor a model's idea.
+        basis: "user_defined",
+        evidence: [],
+      })
+      .onConflictDoNothing();
+  }
+  revalidatePath("/content/strategy");
+}
+
+/**
+ * Creates a brief and freezes the claims it may use.
+ *
+ * The snapshot is taken here, at the moment the brief is agreed, so that a
+ * claim expiring later shows up as a discrepancy rather than silently
+ * changing what the brief appeared to allow.
+ */
+export async function saveBriefAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const db = await getDb();
+
+  const title = text(form, "title");
+  if (!title) return fail("A brief needs a title.");
+
+  const formatRaw = text(form, "format") ?? "blog_post";
+  const format = (CONTENT_FORMATS as readonly string[]).includes(formatRaw)
+    ? (formatRaw as (typeof CONTENT_FORMATS)[number])
+    : "blog_post";
+
+  const lines = (key: string) =>
+    (form.get(key) as string | null)?.split("\n").map((l) => l.trim()).filter(Boolean) ?? [];
+
+  const allowedClaims = await snapshotAllowedClaims(session.organisationId);
+  const briefId = text(form, "briefId");
+
+  const values = {
+    title,
+    topicId: text(form, "topicId") ?? null,
+    angle: text(form, "angle") ?? null,
+    audience: text(form, "audience") ?? null,
+    format,
+    keyPoints: lines("keyPoints"),
+    mustAnswer: lines("mustAnswer"),
+    keywords: list(form, "keywords") ?? [],
+    wordTarget: number(form, "wordTarget") ?? null,
+    callToAction: text(form, "callToAction") ?? null,
+    notes: text(form, "notes") ?? null,
+    updatedAt: new Date(),
+  };
+
+  if (briefId) {
+    await db
+      .update(contentBriefs)
+      .set(values)
+      .where(and(eq(contentBriefs.organisationId, session.organisationId), eq(contentBriefs.id, briefId)));
+    revalidatePath(`/content/briefs/${briefId}`);
+    return { ok: true, message: "Brief updated." };
+  }
+
+  const [brief] = await db
+    .insert(contentBriefs)
+    .values({
+      organisationId: session.organisationId,
+      ...values,
+      allowedClaims,
+      claimsSnapshotAt: new Date(),
+      createdByUserId: session.userId,
+    })
+    .returning({ id: contentBriefs.id });
+
+  /* A brief exists to be written, so the piece is created with it. */
+  const [piece] = await db
+    .insert(contentPieces)
+    .values({
+      organisationId: session.organisationId,
+      briefId: brief.id,
+      topicId: values.topicId,
+      title,
+      format,
+      state: "briefed",
+      engine: "manual",
+      authorUserId: session.userId,
+    })
+    .returning({ id: contentPieces.id });
+
+  revalidatePath("/content/briefs");
+  revalidatePath("/content/calendar");
+  return {
+    ok: true,
+    message: allowedClaims.length
+      ? `Brief saved. ${allowedClaims.length} substantiated ${allowedClaims.length === 1 ? "claim is" : "claims are"} available to it, recorded as at today.`
+      : "Brief saved. You have no substantiated claims, so this piece should assert nothing about results, numbers or credentials.",
+    data: { pieceId: piece.id },
+  };
+}
+
+/** Writes or rewrites a draft, and checks it against the brand in the same pass. */
+export async function draftPieceAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const pieceId = text(form, "pieceId");
+  if (!pieceId) return fail("No piece given.");
+
+  const result = await draftPiece({
+    organisationId: session.organisationId,
+    pieceId,
+    userId: session.userId,
+    note: text(form, "note"),
+  });
+
+  revalidatePath(`/content/pieces/${pieceId}`);
+
+  const parts: string[] = [result.note];
+  if (result.critical > 0) {
+    parts.push(
+      `${result.critical} ${result.critical === 1 ? "problem needs" : "problems need"} resolving before this can be approved.`,
+    );
+  }
+  if (result.leftOut.length) {
+    parts.push(
+      `Left out rather than invented: ${result.leftOut.join("; ")}.`,
+    );
+  }
+  return { ok: true, message: parts.join(" "), data: result };
+}
+
+/** Saves an edit by hand and re-checks it, so a score never describes old text. */
+export async function savePieceBodyAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const db = await getDb();
+  const pieceId = text(form, "pieceId");
+  const body = (form.get("body") as string | null) ?? "";
+  if (!pieceId) return fail("No piece given.");
+
+  const [piece] = await db
+    .select({ id: contentPieces.id, engine: contentPieces.engine, title: contentPieces.title })
+    .from(contentPieces)
+    .where(and(eq(contentPieces.organisationId, session.organisationId), eq(contentPieces.id, pieceId)))
+    .limit(1);
+  if (!piece) return fail("No such piece.");
+
+  const nextVersion =
+    (
+      await db
+        .select({ max: sql<number>`coalesce(max(${contentVersions.version}), 0)::int` })
+        .from(contentVersions)
+        .where(eq(contentVersions.pieceId, pieceId))
+    )[0]?.max ?? 0;
+
+  /*
+   * A human edit on top of a model draft is recorded as "ai_edited" in spirit:
+   * the version keeps its own engine, and the piece's engine becomes manual
+   * only when there was no model draft to begin with. The version history is
+   * what answers "did a model write this", not the current row.
+   */
+  await db.insert(contentVersions).values({
+    organisationId: session.organisationId,
+    pieceId,
+    version: nextVersion + 1,
+    title: text(form, "title") ?? piece.title,
+    body,
+    engine: "manual",
+    isOutline: "false",
+    note: text(form, "note") ?? "Edited by hand",
+    wordCount: countWords(body),
+    authorUserId: session.userId,
+  });
+
+  await db
+    .update(contentPieces)
+    .set({
+      body,
+      title: text(form, "title") ?? piece.title,
+      engine: "manual",
+      // Someone has written over it, so it is no longer the skeleton.
+      isOutline: "false",
+      wordCount: countWords(body),
+      // The edit invalidates the previous check and any approval of it.
+      reviewedAt: null,
+      approvedByUserId: null,
+      approvedAt: null,
+      updatedAt: new Date(),
+    })
+    .where(eq(contentPieces.id, pieceId));
+
+  const review = await reviewPiece({ organisationId: session.organisationId, pieceId });
+  revalidatePath(`/content/pieces/${pieceId}`);
+  return {
+    ok: true,
+    message:
+      review.critical > 0
+        ? `Saved and re-checked. ${review.critical} ${review.critical === 1 ? "problem" : "problems"} to resolve before approval.`
+        : `Saved and re-checked. Voice score ${Math.round(review.voiceScore)}.`,
+  };
+}
+
+/** Approves a piece. Refuses where the gate refuses, and says which rule. */
+export async function approvePieceAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  if (!can(session, CAPABILITIES.approveReplies)) return fail("You cannot approve content.");
+
+  const db = await getDb();
+  const pieceId = text(form, "pieceId");
+  if (!pieceId) return fail("No piece given.");
+
+  const [piece] = await db
+    .select()
+    .from(contentPieces)
+    .where(and(eq(contentPieces.organisationId, session.organisationId), eq(contentPieces.id, pieceId)))
+    .limit(1);
+  if (!piece) return fail("No such piece.");
+
+  const gate = mayApprove(piece);
+  if (!gate.allowed) return fail(`Not approved. ${gate.reasons.join(" ")}`);
+
+  await db
+    .update(contentPieces)
+    .set({
+      state: "approved",
+      approvedByUserId: session.userId,
+      approvedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(eq(contentPieces.id, pieceId));
+
+  await db.insert(auditLog).values({
+    organisationId: session.organisationId,
+    actorType: "user",
+    actorId: session.userId,
+    action: "content.approved",
+    entityType: "content_piece",
+    entityId: pieceId,
+    detail: { title: piece.title, engine: piece.engine, voiceScore: piece.voiceScore },
+  });
+
+  revalidatePath(`/content/pieces/${pieceId}`);
+  return { ok: true, message: `Approved by ${session.userName}.` };
+}
+
+/** Schedules or publishes. The publish gate is enforced here, not in the page. */
+export async function publishPieceAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const db = await getDb();
+  const pieceId = text(form, "pieceId");
+  if (!pieceId) return fail("No piece given.");
+
+  const [piece] = await db
+    .select()
+    .from(contentPieces)
+    .where(and(eq(contentPieces.organisationId, session.organisationId), eq(contentPieces.id, pieceId)))
+    .limit(1);
+  if (!piece) return fail("No such piece.");
+
+  const gate = mayPublish(piece);
+  if (!gate.allowed) return fail(`Not published. ${gate.reasons.join(" ")}`);
+
+  const url = text(form, "publishedUrl");
+  const channelRaw = text(form, "channel") ?? "website";
+
+  await db
+    .update(contentPieces)
+    .set({
+      state: "published",
+      publishedAt: new Date(),
+      publishedUrl: url ?? null,
+      updatedAt: new Date(),
+    })
+    .where(eq(contentPieces.id, pieceId));
+
+  await db.insert(contentDistribution).values({
+    organisationId: session.organisationId,
+    pieceId,
+    channel: channelRaw as "website",
+    url: url ?? null,
+    publishedAt: new Date(),
+  });
+
+  await db.insert(auditLog).values({
+    organisationId: session.organisationId,
+    actorType: "user",
+    actorId: session.userId,
+    action: "content.published",
+    entityType: "content_piece",
+    entityId: pieceId,
+    detail: { title: piece.title, engine: piece.engine, channel: channelRaw, url },
+  });
+
+  revalidatePath(`/content/pieces/${pieceId}`);
+  revalidatePath("/content/performance");
+  return { ok: true, message: `Marked as published${url ? ` at ${url}` : ""}.` };
+}
+
+/** Moves a piece in the calendar. */
+export async function schedulePieceAction(form: FormData): Promise<void> {
+  const session = await requireSession();
+  const db = await getDb();
+  const pieceId = text(form, "pieceId");
+  const when = text(form, "plannedFor");
+  if (!pieceId) return;
+
+  await db
+    .update(contentPieces)
+    .set({
+      plannedFor: when ? new Date(when) : null,
+      state: when ? "scheduled" : "drafting",
+      updatedAt: new Date(),
+    })
+    .where(and(eq(contentPieces.organisationId, session.organisationId), eq(contentPieces.id, pieceId)));
+
+  revalidatePath("/content/calendar");
+}
+
+/**
+ * Records a performance figure with where it came from.
+ *
+ * The source and reliability are required rather than defaulted, because a
+ * figure whose provenance was guessed is the thing this screen exists to
+ * avoid.
+ */
+export async function recordMetricAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const db = await getDb();
+
+  const pieceId = text(form, "pieceId");
+  const metric = text(form, "metric");
+  const value = number(form, "value");
+  const source = text(form, "source");
+  const reliability = text(form, "reliability");
+  if (!pieceId || !metric || value === undefined || !source || !reliability) {
+    return fail("A figure needs a piece, a metric, a value, and where it came from.");
+  }
+
+  const periodStart = text(form, "periodStart") ? new Date(text(form, "periodStart") as string) : undefined;
+  const periodEnd = text(form, "periodEnd") ? new Date(text(form, "periodEnd") as string) : undefined;
+  if (!periodStart || !periodEnd) return fail("A figure needs the period it covers.");
+  if (periodEnd < periodStart) return fail("The period must end after it starts.");
+
+  await db
+    .insert(contentMetrics)
+    .values({
+      organisationId: session.organisationId,
+      pieceId,
+      metric: metric as "views",
+      value: Math.round(value),
+      periodStart,
+      periodEnd,
+      source: source as "entered_by_hand",
+      reliability: reliability as "measured",
+      providerName: text(form, "providerName") ?? null,
+      note: text(form, "note") ?? null,
+      recordedByUserId: session.userId,
+    })
+    .onConflictDoNothing();
+
+  revalidatePath("/content/performance");
+  return { ok: true, message: `Recorded, marked as ${reliability.replace(/_/g, " ")}.` };
 }

@@ -29,6 +29,20 @@
       "when": 1796943018493,
       "tag": "0003_revenue_intelligence",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797005759952,
+      "tag": "0004_content_marketing",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797006626734,
+      "tag": "0005_content_outline_flag",
+      "breakpoints": true
     }
   ]
 }

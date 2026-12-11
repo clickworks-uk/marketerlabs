@@ -22,6 +22,16 @@ export const NAV_SECTIONS: {
     ],
   },
   {
+    label: "Content",
+    items: [
+      { href: "/content", label: "Content", hint: "What is in flight and what needs you" },
+      { href: "/content/strategy", label: "Strategy", hint: "What to write about, and what says so" },
+      { href: "/content/briefs", label: "Briefs", hint: "What a piece argues, and what it may claim" },
+      { href: "/content/calendar", label: "Calendar", hint: "Planned, late and published" },
+      { href: "/content/performance", label: "Performance", hint: "What it did, and how we know" },
+    ],
+  },
+  {
     label: "Lead generation",
     items: [
       { href: "/lead-finder", label: "Lead Finder", hint: "Describe who you want in plain English" },

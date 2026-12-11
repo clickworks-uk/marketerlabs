@@ -17,10 +17,11 @@
     "check:search": "tsx scripts/check-search.ts",
     "check:credits": "tsx scripts/check-credits.ts",
     "check:compliance": "tsx scripts/check-compliance.ts",
-    "check": "npm run typecheck && npm run lint && npm run check:search && npm run check:classifier && npm run check:availability && npm run check:credits && npm run check:compliance && npm run check:brand && npm run check:revenue",
+    "check": "npm run typecheck && npm run lint && npm run check:search && npm run check:classifier && npm run check:availability && npm run check:credits && npm run check:compliance && npm run check:brand && npm run check:revenue && npm run check:content",
     "check:availability": "tsx scripts/check-availability.ts",
     "check:brand": "tsx scripts/check-brand.ts",
     "check:revenue": "tsx scripts/check-revenue.ts",
+    "check:content": "tsx scripts/check-content.ts",
     "db:seed:brand": "tsx scripts/seed-brand.ts",
     "db:seed:revenue": "tsx scripts/seed-revenue.ts"
   },

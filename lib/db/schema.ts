@@ -6,3 +6,4 @@ export * from "./schema/sales";
 export * from "./schema/platform";
 export * from "./schema/brand";
 export * from "./schema/revenue";
+export * from "./schema/content";
