@@ -188,7 +188,7 @@ export const providerConnections = pgTable("provider_connections", {
   id: uuid("id").primaryKey().defaultRandom(),
   organisationId: uuid("organisation_id").notNull().references(() => organisations.id, { onDelete: "cascade" }),
   category: text("category", {
-    enum: ["data", "verification", "sending", "calendar", "crm", "enrichment"],
+    enum: ["data", "verification", "sending", "calendar", "crm", "enrichment", "seo"],
   }).notNull(),
   provider: text("provider").notNull(),
   status: text("status", { enum: ["not_configured", "connected", "error", "disabled"] })

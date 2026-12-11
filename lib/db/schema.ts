@@ -8,3 +8,4 @@ export * from "./schema/brand";
 export * from "./schema/revenue";
 export * from "./schema/content";
 export * from "./schema/clients";
+export * from "./schema/seo";

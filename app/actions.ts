@@ -48,6 +48,8 @@ import {
   revenueTargets,
   sendingDomains,
   services,
+  seoKeywords,
+  seoSites,
   stageProbabilities,
   stepVariants,
   tasks,
@@ -70,6 +72,7 @@ import {
 } from "@/lib/services/content";
 import { rateLookup } from "@/lib/services/clients";
 import { maySend, saveReport } from "@/lib/services/client-reports";
+import { runCrawl } from "@/lib/services/seo";
 import { importResults, runSearch, saveSearch } from "@/lib/services/prospecting";
 import {
   prepareCsvJob,
@@ -3164,4 +3167,138 @@ export async function markReportSentAction(_prev: ActionState, form: FormData): 
 
   revalidatePath(`/clients/reports/${reportId}`);
   return { ok: true, message: "Recorded as sent." };
+}
+
+/* -------------------------------------------------------------------------- */
+/*  SEO Intelligence                                                          */
+/* -------------------------------------------------------------------------- */
+
+export async function saveSeoSiteAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const db = await getDb();
+
+  const raw = text(form, "origin");
+  if (!raw) return fail("A site needs an address.");
+
+  let origin: string;
+  try {
+    origin = new URL(raw.startsWith("http") ? raw : `https://${raw}`).origin;
+  } catch {
+    return fail(`"${raw}" is not a valid address.`);
+  }
+
+  const existing = await db
+    .select({ id: seoSites.id })
+    .from(seoSites)
+    .where(and(eq(seoSites.organisationId, session.organisationId), eq(seoSites.origin, origin)))
+    .limit(1);
+  if (existing[0]) return fail(`${origin} is already tracked.`);
+
+  await db.insert(seoSites).values({
+    organisationId: session.organisationId,
+    origin,
+    label: text(form, "label") ?? null,
+    clientId: text(form, "clientId") ?? null,
+  });
+
+  revalidatePath("/seo");
+  return { ok: true, message: `${origin} added. Run a crawl to see what is there.` };
+}
+
+/**
+ * Crawls a site.
+ *
+ * Reports the outcome in the words the crawl itself produced, including when
+ * it read nothing: an unreachable site is a result, not a silent failure that
+ * leaves the previous crawl on screen looking current.
+ */
+export async function runCrawlAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const siteId = text(form, "siteId");
+  if (!siteId) return fail("No site given.");
+
+  const result = await runCrawl({
+    organisationId: session.organisationId,
+    siteId,
+    userId: session.userId,
+    maxPages: number(form, "maxPages") ?? 25,
+  });
+
+  revalidatePath("/seo");
+  revalidatePath(`/seo/${siteId}`);
+
+  const ok = result.outcome === "completed" || result.outcome === "partial";
+  return {
+    ok,
+    [ok ? "message" : "error"]: result.outcomeDetail,
+    data: result,
+  } as ActionState;
+}
+
+/** Records a term to track. The term is yours; the figures about it are not. */
+export async function saveKeywordAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  const db = await getDb();
+
+  const term = text(form, "term");
+  if (!term) return fail("A keyword needs a term.");
+
+  const intentRaw = text(form, "intent") ?? "unknown";
+  const intent = (["informational", "commercial", "transactional", "navigational", "unknown"] as const).includes(
+    intentRaw as "unknown",
+  )
+    ? (intentRaw as "unknown")
+    : "unknown";
+
+  await db
+    .insert(seoKeywords)
+    .values({
+      organisationId: session.organisationId,
+      term: term.toLowerCase(),
+      market: text(form, "market") ?? "GB",
+      intent,
+      siteId: text(form, "siteId") ?? null,
+      targetUrl: text(form, "targetUrl") ?? null,
+      /*
+       * Volume and difficulty are left null deliberately. They come from a
+       * licensed provider, and a blank here is the truthful state rather than
+       * a gap to fill with a plausible-looking number.
+       */
+    })
+    .onConflictDoNothing();
+
+  revalidatePath("/seo/keywords");
+  return {
+    ok: true,
+    message: `"${term}" is now tracked. Search volume and position will stay blank until a data provider is connected.`,
+  };
+}
+
+export async function deleteKeywordAction(form: FormData): Promise<void> {
+  const session = await requireSession();
+  const db = await getDb();
+  const keywordId = text(form, "keywordId");
+  if (!keywordId) return;
+
+  await db
+    .update(seoKeywords)
+    .set({ isActive: "false", updatedAt: new Date() })
+    .where(and(eq(seoKeywords.organisationId, session.organisationId), eq(seoKeywords.id, keywordId)));
+
+  revalidatePath("/seo/keywords");
+}
+
+/** Points a tracked term at the page meant to rank for it. */
+export async function setKeywordTargetAction(form: FormData): Promise<void> {
+  const session = await requireSession();
+  const db = await getDb();
+  const keywordId = text(form, "keywordId");
+  if (!keywordId) return;
+
+  await db
+    .update(seoKeywords)
+    .set({ targetUrl: text(form, "targetUrl") ?? null, updatedAt: new Date() })
+    .where(and(eq(seoKeywords.organisationId, session.organisationId), eq(seoKeywords.id, keywordId)));
+
+  revalidatePath("/seo/keywords");
 }

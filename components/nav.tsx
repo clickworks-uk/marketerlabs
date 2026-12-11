@@ -76,6 +76,13 @@ export const NAV_SECTIONS: {
     ],
   },
   {
+    label: "Search",
+    items: [
+      { href: "/seo", label: "Search Visibility", hint: "Sites, crawls and what was actually read" },
+      { href: "/seo/keywords", label: "Keywords", hint: "Terms you track, and what is known about them" },
+    ],
+  },
+  {
     label: "Clients",
     items: [
       { href: "/clients", label: "Clients", hint: "Who you work for and what is owed" },
