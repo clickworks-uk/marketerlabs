@@ -53,6 +53,19 @@ export const NAV_SECTIONS: {
     ],
   },
   {
+    label: "Revenue",
+    items: [
+      { href: "/revenue", label: "Revenue Overview", hint: "Pipeline, target and what the figures rest on" },
+      { href: "/revenue/funnel", label: "Funnel", hint: "Where it leaks, step by step" },
+      { href: "/revenue/forecast", label: "Forecast", hint: "Weighted pipeline, and where the weights came from" },
+      { href: "/revenue/velocity", label: "Stage Durations", hint: "How long deals really sit in each stage" },
+      { href: "/revenue/attribution", label: "Attribution", hint: "Where revenue came from, and on what evidence" },
+      { href: "/revenue/segments", label: "Segments", hint: "Which kinds of business actually convert" },
+      { href: "/revenue/losses", label: "Loss Reasons", hint: "Why deals are lost, as recorded" },
+      { href: "/revenue/economics", label: "Cost per Outcome", hint: "What the pipeline cost, in credits" },
+    ],
+  },
+  {
     label: "Settings",
     items: [
       { href: "/settings/services", label: "Services", hint: "What you sell, and what may be quoted" },

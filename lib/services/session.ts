@@ -34,6 +34,13 @@ export const CAPABILITIES = {
   clearCompliance: "compliance.clear",
   manageIntegrations: "integrations.manage",
   eraseData: "privacy.erase",
+  /*
+   * Forecast weights and revenue targets are gated because they change the
+   * number someone presents to their board, not because they touch anything
+   * outside the platform. A weight typed in by hand is an assertion about the
+   * business, and it should be clear whose assertion it was.
+   */
+  manageForecast: "revenue.manage_forecast",
 } as const;
 
 const ROLE_CAPABILITIES: Record<string, string[]> = {
@@ -45,6 +52,7 @@ const ROLE_CAPABILITIES: Record<string, string[]> = {
     CAPABILITIES.sendOutbound,
     CAPABILITIES.launchCampaign,
     CAPABILITIES.approveReplies,
+    CAPABILITIES.manageForecast,
   ],
   member: [CAPABILITIES.sendOutbound, CAPABILITIES.approveReplies],
   viewer: [],

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   activities,
@@ -19,26 +19,32 @@ import {
   competitors,
   complianceSettings,
   contacts,
+  creditTransactions,
   dataPoints,
   deals,
   dsarRequests,
   exclusionEntries,
   exclusionLists,
   legalReviewFlags,
+  lossReasons,
   mailboxes,
   meetings,
   messages,
   notes,
   prospectListMembers,
   prospectLists,
+  revenueSnapshots,
+  revenueTargets,
   sendingDomains,
   services,
+  stageProbabilities,
   stepVariants,
   tasks,
   threads,
   unsubscribeTokens,
 } from "@/lib/db/schema";
 import { CAPABILITIES, can, requireSession } from "@/lib/services/session";
+import { humanise } from "@/lib/format";
 import { importResults, runSearch, saveSearch } from "@/lib/services/prospecting";
 import {
   prepareCsvJob,
@@ -66,6 +72,12 @@ import {
 } from "@/lib/compliance";
 import { charge, grant } from "@/lib/credits";
 import { raiseAutomationEvent } from "@/lib/automation";
+import {
+  backfillStageHistory,
+  deriveStageProbabilities,
+  forecast,
+  recordStageChange,
+} from "@/lib/services/revenue";
 import { checkDomain, looksLikePrimaryBusinessDomain } from "@/lib/deliverability/dns";
 import { providersFor } from "@/lib/providers/registry";
 import type { ProspectFilters } from "@/lib/providers/types";
@@ -832,7 +844,7 @@ export async function saveDealAction(form: FormData): Promise<void> {
       .where(and(eq(deals.organisationId, session.organisationId), eq(deals.id, dealId)))
       .limit(1);
 
-    const stageChanged = existing[0]?.stage !== values.stage;
+    const stageChanged = existing[0] && existing[0].stage !== values.stage;
     await db
       .update(deals)
       .set({
@@ -842,12 +854,36 @@ export async function saveDealAction(form: FormData): Promise<void> {
         wonRevenue: values.stage === "won" ? values.value : null,
       })
       .where(and(eq(deals.organisationId, session.organisationId), eq(deals.id, dealId)));
+
+    if (stageChanged) {
+      await recordStageChange({
+        organisationId: session.organisationId,
+        dealId,
+        fromStage: existing[0].stage,
+        toStage: values.stage,
+        value: values.value,
+        userId: session.userId,
+      });
+    }
   } else {
-    await db.insert(deals).values({
+    const [created] = await db
+      .insert(deals)
+      .values({
+        organisationId: session.organisationId,
+        ownerUserId: session.userId,
+        sourceKind: "manual",
+        ...values,
+      })
+      .returning({ id: deals.id });
+
+    // The opening event, so this deal has history from the moment it exists
+    // rather than only from its first move.
+    await recordStageChange({
       organisationId: session.organisationId,
-      ownerUserId: session.userId,
-      sourceKind: "manual",
-      ...values,
+      dealId: created.id,
+      toStage: values.stage,
+      value: values.value,
+      userId: session.userId,
     });
   }
 
@@ -864,10 +900,12 @@ export async function moveDealStageAction(form: FormData): Promise<void> {
   const db = await getDb();
 
   const rows = await db
-    .select({ value: deals.value })
+    .select({ value: deals.value, stage: deals.stage })
     .from(deals)
     .where(and(eq(deals.organisationId, session.organisationId), eq(deals.id, dealId)))
     .limit(1);
+
+  if (!rows[0] || rows[0].stage === stage) return;
 
   await db
     .update(deals)
@@ -875,12 +913,31 @@ export async function moveDealStageAction(form: FormData): Promise<void> {
       stage,
       stageChangedAt: new Date(),
       closedAt: stage === "won" || stage === "lost" ? new Date() : null,
-      wonRevenue: stage === "won" ? rows[0]?.value ?? null : null,
+      wonRevenue: stage === "won" ? rows[0].value ?? null : null,
       updatedAt: new Date(),
     })
     .where(and(eq(deals.organisationId, session.organisationId), eq(deals.id, dealId)));
 
+  await recordStageChange({
+    organisationId: session.organisationId,
+    dealId,
+    fromStage: rows[0].stage,
+    toStage: stage,
+    value: rows[0].value,
+    userId: session.userId,
+  });
+
+  if (stage === "won" || stage === "lost") {
+    await raiseAutomationEvent(session.organisationId, stage === "won" ? "deal.won" : "deal.lost", {
+      dealId,
+      value: rows[0].value,
+    });
+  } else {
+    await raiseAutomationEvent(session.organisationId, "deal.stage_changed", { dealId, stage });
+  }
+
   revalidatePath("/pipeline");
+  revalidatePath("/revenue");
 }
 
 export async function saveTaskAction(form: FormData): Promise<void> {
@@ -1633,6 +1690,14 @@ export async function createOpportunityFromThreadAction(form: FormData): Promise
     })
     .returning({ id: deals.id });
 
+  await recordStageChange({
+    organisationId: session.organisationId,
+    dealId: deal.id,
+    toStage: stageFrom(text(form, "stage"), "interested"),
+    value: number(form, "value") ?? null,
+    userId: session.userId,
+  });
+
   await db.insert(activities).values({
     organisationId: session.organisationId,
     type: "deal_created",
@@ -2135,4 +2200,212 @@ export async function deleteCompetitorAction(form: FormData): Promise<void> {
     .delete(competitors)
     .where(and(eq(competitors.organisationId, session.organisationId), eq(competitors.id, competitorId)));
   revalidatePath("/brand/competitors");
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Revenue Intelligence                                                      */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Replaces the platform's default forecast weights with the organisation's own,
+ * derived from how its deals have actually closed.
+ *
+ * Refuses per stage where the history is too thin, and says so, rather than
+ * deriving a weight from three deals and presenting it as learned.
+ */
+export async function deriveForecastWeightsAction(
+  _prev: ActionState,
+  _form: FormData,
+): Promise<ActionState> {
+  const session = await requireSession();
+  if (!can(session, CAPABILITIES.manageForecast)) return fail("You cannot change forecast weights.");
+
+  const result = await deriveStageProbabilities(session.organisationId);
+  const db = await getDb();
+  await db.insert(auditLog).values({
+    organisationId: session.organisationId,
+    actorType: "user",
+    actorId: session.userId,
+    action: "revenue.weights_derived",
+    entityType: "stage_probabilities",
+    detail: { derived: result.derived, skipped: result.skipped.length },
+  });
+
+  revalidatePath("/revenue/forecast");
+  return {
+    ok: true,
+    message:
+      result.derived > 0
+        ? `Derived ${result.derived} ${result.derived === 1 ? "weight" : "weights"} from your own closed deals.${
+            result.skipped.length ? ` ${result.skipped.length} left on the platform default for want of history.` : ""
+          }`
+        : "Nothing could be derived yet — every stage still has too little closed history. The weights remain platform defaults.",
+    data: result,
+  };
+}
+
+/** Sets one stage weight by hand. Recorded as set by a user, never as derived. */
+export async function setStageWeightAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  if (!can(session, CAPABILITIES.manageForecast)) return fail("You cannot change forecast weights.");
+
+  const stage = stageFrom(text(form, "stage"), "new_prospect");
+  const percent = number(form, "probability");
+  if (percent === undefined || percent < 0 || percent > 100) {
+    return fail("A weight must be a percentage between 0 and 100.");
+  }
+
+  const db = await getDb();
+  const note = text(form, "note") ?? null;
+  const values = {
+    organisationId: session.organisationId,
+    stage,
+    probability: percent / 100,
+    basis: "set_by_user" as const,
+    // Cleared deliberately: a figure typed in by hand rests on no deals, and
+    // leaving a previous derivation's count beside it would misattribute it.
+    derivedFromDeals: null,
+    note,
+    updatedAt: new Date(),
+  };
+
+  await db
+    .insert(stageProbabilities)
+    .values(values)
+    .onConflictDoUpdate({
+      target: [stageProbabilities.organisationId, stageProbabilities.stage],
+      set: { probability: values.probability, basis: values.basis, derivedFromDeals: null, note, updatedAt: new Date() },
+    });
+
+  revalidatePath("/revenue/forecast");
+  return { ok: true, message: `${humanise(stage)} set to ${percent}%, marked as your own figure.` };
+}
+
+/** Records a revenue target to measure against. Absence of one is never read as zero. */
+export async function saveRevenueTargetAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  if (!can(session, CAPABILITIES.manageForecast)) return fail("You cannot set revenue targets.");
+
+  const label = text(form, "label");
+  const amount = number(form, "amount");
+  const start = text(form, "periodStart");
+  const end = text(form, "periodEnd");
+  if (!label || amount === undefined || !start || !end) return fail("A target needs a name, an amount and a period.");
+
+  const periodStart = new Date(start);
+  const periodEnd = new Date(end);
+  if (!(periodEnd > periodStart)) return fail("The period must end after it starts.");
+
+  const db = await getDb();
+  await db.insert(revenueTargets).values({
+    organisationId: session.organisationId,
+    label,
+    amount: Math.round(amount),
+    currency: text(form, "currency") ?? "GBP",
+    periodStart,
+    periodEnd,
+    ownerUserId: session.userId,
+  });
+
+  revalidatePath("/revenue");
+  return { ok: true, message: `Target "${label}" saved.` };
+}
+
+/**
+ * Reconstructs stage history for deals that predate this department.
+ *
+ * Every event it writes is flagged `isBackfilled`, and every screen that reads
+ * them says so, because a reconstructed date is an inference from
+ * `createdAt` — not an observation of a deal moving.
+ */
+export async function backfillStageHistoryAction(_prev: ActionState, _form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  if (!can(session, CAPABILITIES.manageForecast)) return fail("You cannot rebuild stage history.");
+
+  const result = await backfillStageHistory(session.organisationId);
+  revalidatePath("/revenue/velocity");
+  revalidatePath("/revenue/funnel");
+  return {
+    ok: true,
+    message: result.created
+      ? `Reconstructed ${result.created} ${result.created === 1 ? "event" : "events"} from deal creation dates. They are labelled as reconstructed wherever they are used.`
+      : "Nothing to reconstruct — every deal already has recorded history.",
+  };
+}
+
+/**
+ * Freezes the current figures.
+ *
+ * Without this a trend line moves whenever someone corrects an old deal, which
+ * is right for the ledger and wrong for a trend.
+ */
+export async function takeRevenueSnapshotAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  if (!can(session, CAPABILITIES.manageForecast)) return fail("You cannot take snapshots.");
+
+  const days = number(form, "days") ?? 30;
+  const periodEnd = new Date();
+  const periodStart = new Date(periodEnd.getTime() - days * 86_400_000);
+
+  const db = await getDb();
+  const [fc, dealRows, spendRows] = await Promise.all([
+    forecast(session.organisationId),
+    db
+      .select({ stage: deals.stage, value: deals.value, wonRevenue: deals.wonRevenue })
+      .from(deals)
+      .where(eq(deals.organisationId, session.organisationId)),
+    db
+      .select({ total: sql<number>`coalesce(sum(amount), 0)::int` })
+      .from(creditTransactions)
+      .where(
+        and(
+          eq(creditTransactions.organisationId, session.organisationId),
+          eq(creditTransactions.kind, "debit"),
+        ),
+      ),
+  ]);
+
+  const won = dealRows.filter((d) => d.stage === "won");
+  const open = dealRows.filter((d) => d.stage !== "won" && d.stage !== "lost");
+  await db.insert(revenueSnapshots).values({
+    organisationId: session.organisationId,
+    periodStart,
+    periodEnd,
+    metrics: {
+      wonCount: won.length,
+      wonValue: won.reduce((t, d) => t + (d.wonRevenue ?? d.value ?? 0), 0),
+      lostCount: dealRows.filter((d) => d.stage === "lost").length,
+      openCount: open.length,
+      openValue: open.reduce((t, d) => t + (d.value ?? 0), 0),
+      weightedPipeline: fc.weightedValue,
+      creditsSpent: spendRows[0]?.total ?? 0,
+    },
+  });
+
+  revalidatePath("/revenue");
+  return { ok: true, message: "Snapshot taken. The figures as they stand now will not move when records are edited." };
+}
+
+/** Adds a loss-reason category. The organisation's own words, not a fixed list. */
+export async function saveLossReasonAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireSession();
+  if (!can(session, CAPABILITIES.manageForecast)) return fail("You cannot change loss reasons.");
+
+  const label = text(form, "label");
+  if (!label) return fail("A loss reason needs a name.");
+  const addressableRaw = text(form, "isAddressable");
+  const isAddressable: "yes" | "no" | "unknown" =
+    addressableRaw === "yes" || addressableRaw === "no" ? addressableRaw : "unknown";
+
+  const db = await getDb();
+  await db
+    .insert(lossReasons)
+    .values({ organisationId: session.organisationId, label, isAddressable })
+    .onConflictDoUpdate({
+      target: [lossReasons.organisationId, lossReasons.label],
+      set: { isAddressable },
+    });
+
+  revalidatePath("/revenue/losses");
+  return { ok: true, message: `"${label}" saved.` };
 }

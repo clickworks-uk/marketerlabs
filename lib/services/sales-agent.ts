@@ -17,6 +17,7 @@ import {
 } from "@/lib/db/schema";
 import { brandContext } from "./session";
 import { substantiatedClaims } from "./brand";
+import { recordStageChange } from "./revenue";
 import { researchCompanyRecord, scoreCompany } from "./enrichment";
 import { draftReply } from "@/lib/ai/replies";
 import { raiseAutomationEvent } from "@/lib/automation";
@@ -625,6 +626,15 @@ export async function approveAgentAction(options: {
       .returning({ id: deals.id });
 
     await db.update(agentActions).set({ dealId: created[0].id }).where(eq(agentActions.id, action.id));
+
+    await recordStageChange({
+      organisationId: options.organisationId,
+      dealId: created[0].id,
+      toStage: (payload.stage ?? "replied") as "replied",
+      userId: options.userId,
+      actorType: "ai_agent",
+    });
+
     detail = "Opportunity created on the pipeline.";
 
     await raiseAutomationEvent(options.organisationId, "deal.created", {

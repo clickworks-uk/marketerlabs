@@ -22,6 +22,13 @@
       "when": 1796941713318,
       "tag": "0002_brand_intelligence",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796943018493,
+      "tag": "0003_revenue_intelligence",
+      "breakpoints": true
     }
   ]
 }
