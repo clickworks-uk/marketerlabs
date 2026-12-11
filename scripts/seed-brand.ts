@@ -11,7 +11,7 @@ import { getDb } from "@/lib/db/client";
 import { brandClaims, brandPillars, brandProfiles, brandWritingSamples, competitors } from "@/lib/db/schema";
 import { requireSession } from "@/lib/services/session";
 
-async function main() {
+export async function seedBrand() {
   const session = await requireSession();
   const db = await getDb();
   const org = session.organisationId;
@@ -171,7 +171,11 @@ async function main() {
   console.log("  2 competitors");
 }
 
-main().then(() => process.exit(0)).catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+if (process.argv[1]?.includes("seed-brand")) {
+  seedBrand()
+    .then(() => process.exit(0))
+    .catch((error) => {
+      console.error(error);
+      process.exit(1);
+    });
+}

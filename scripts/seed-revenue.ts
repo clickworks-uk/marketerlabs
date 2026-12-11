@@ -67,7 +67,7 @@ function rng(seed: number) {
   };
 }
 
-async function main() {
+export async function seedRevenue() {
   const session = await requireSession();
   const db = await getDb();
   const org = session.organisationId;
@@ -248,4 +248,6 @@ async function main() {
   );
 }
 
-main().then(() => process.exit(0));
+if (process.argv[1]?.includes("seed-revenue")) {
+  seedRevenue().then(() => process.exit(0));
+}

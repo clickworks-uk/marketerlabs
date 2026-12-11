@@ -65,8 +65,34 @@ async function createClient(): Promise<Database> {
 async function buildEphemeral(db: Database): Promise<void> {
   const { migrate } = await import("drizzle-orm/pglite/migrator");
   await migrate(db as never, { migrationsFolder: "./drizzle" });
+
   const { seed } = await import("./seed");
   await seed();
+
+  /*
+   * A preview with no deals, no clients and no brand record is not something
+   * anyone can judge the product by, so the demonstration seeds run too. They
+   * only ever run here: a real installation gets the base seed and nothing
+   * else, because inventing a pipeline in someone's live database would be
+   * considerably worse than an empty one.
+   *
+   * Everything they create is the same fictional sample data those scripts
+   * already write, marked `sample_dataset` and barred from outreach.
+   */
+  for (const [name, load] of [
+    ["brand", () => import("../../scripts/seed-brand")],
+    ["revenue", () => import("../../scripts/seed-revenue")],
+  ] as const) {
+    try {
+      const mod = await load();
+      await (name === "brand"
+        ? (mod as { seedBrand: () => Promise<void> }).seedBrand()
+        : (mod as { seedRevenue: () => Promise<void> }).seedRevenue());
+    } catch (error) {
+      /* A missing demonstration seed is not worth failing the boot over. */
+      console.error(`[db] ${name} sample data: ${(error as Error).message}`);
+    }
+  }
 }
 
 /**
