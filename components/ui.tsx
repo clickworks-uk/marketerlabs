@@ -6,30 +6,166 @@ import Link from "next/link";
 
 export type Tone = "neutral" | "accent" | "positive" | "caution" | "critical" | "info";
 
-const TONE_CLASSES: Record<Tone, string> = {
-  neutral: "bg-inset text-muted border-line",
-  accent: "bg-accent-soft text-accent border-accent/25",
-  positive: "bg-positive-soft text-positive border-positive/25",
-  caution: "bg-caution-soft text-caution border-caution/25",
-  critical: "bg-critical-soft text-critical border-critical/25",
-  info: "bg-info-soft text-info border-info/25",
+/**
+ * Solid status pills, as ClickUp draws them.
+ *
+ * Every fill was measured against its own text colour: at least 4.5:1 in both
+ * themes. Dark mode inverts to a bright fill with dark ink, because lightening
+ * a fill so it reads on a dark panel makes white text worse, not better.
+ */
+const PILL_CLASSES: Record<Tone, string> = {
+  neutral: "bg-[color:var(--pill-neutral)] text-[color:var(--pill-ink)]",
+  accent: "bg-[color:var(--pill-accent)] text-[color:var(--pill-ink)]",
+  positive: "bg-[color:var(--pill-positive)] text-[color:var(--pill-ink)]",
+  caution: "bg-[color:var(--pill-caution)] text-[color:var(--pill-ink)]",
+  critical: "bg-[color:var(--pill-critical)] text-[color:var(--pill-ink)]",
+  info: "bg-[color:var(--pill-info)] text-[color:var(--pill-ink)]",
+};
+
+/** A quieter treatment, for metadata that is not a status. */
+const SOFT_CLASSES: Record<Tone, string> = {
+  neutral: "bg-inset text-muted",
+  accent: "bg-accent-soft text-accent",
+  positive: "bg-positive-soft text-positive",
+  caution: "bg-caution-soft text-caution",
+  critical: "bg-critical-soft text-critical",
+  info: "bg-info-soft text-info",
 };
 
 export function Badge({
   children,
   tone = "neutral",
   title,
+  soft = false,
 }: {
   children: ReactNode;
   tone?: Tone;
   title?: string;
+  /** Tinted rather than solid, where a filled pill would shout. */
+  soft?: boolean;
 }) {
   return (
     <span
       title={title}
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-[2px] text-[11px] font-medium leading-tight whitespace-nowrap ${TONE_CLASSES[tone]}`}
+      className={`inline-flex items-center gap-1 rounded-[4px] px-1.5 py-[3px] text-[10px] font-semibold uppercase leading-none tracking-[0.04em] whitespace-nowrap ${
+        soft ? SOFT_CLASSES[tone] : PILL_CLASSES[tone]
+      }`}
     >
       {children}
+    </span>
+  );
+}
+
+/** A small round swatch, for a space or a list in the sidebar. */
+export function Dot({ tone = "accent", className = "" }: { tone?: Tone; className?: string }) {
+  const fill = {
+    neutral: "bg-[color:var(--pill-neutral)]",
+    accent: "bg-[color:var(--pill-accent)]",
+    positive: "bg-[color:var(--pill-positive)]",
+    caution: "bg-[color:var(--pill-caution)]",
+    critical: "bg-[color:var(--pill-critical)]",
+    info: "bg-[color:var(--pill-info)]",
+  }[tone];
+  return <span aria-hidden className={`inline-block h-2 w-2 shrink-0 rounded-[3px] ${fill} ${className}`} />;
+}
+
+/** Initials in a circle. Used where a row has an owner. */
+export function Avatar({ name, size = 22 }: { name?: string | null; size?: number }) {
+  const initials = (name ?? "?")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("") || "?";
+  /* Hue from the name, so the same person is the same colour everywhere. */
+  const hues = ["--pill-accent", "--pill-info", "--pill-positive", "--pill-caution", "--pill-critical", "--pill-neutral"];
+  let hash = 0;
+  for (const ch of name ?? "") hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  const token = hues[hash % hues.length];
+  return (
+    <span
+      title={name ?? undefined}
+      style={{ width: size, height: size, background: `var(${token})`, color: "var(--pill-ink)" }}
+      className="inline-flex shrink-0 items-center justify-center rounded-full text-[9px] font-bold leading-none ring-2 ring-[color:var(--surface-raised)]"
+    >
+      {initials}
+    </span>
+  );
+}
+
+export function AvatarStack({ names, max = 3 }: { names: (string | null | undefined)[]; max?: number }) {
+  const shown = names.filter(Boolean).slice(0, max) as string[];
+  const extra = names.filter(Boolean).length - shown.length;
+  return (
+    <span className="inline-flex items-center">
+      {shown.map((n, i) => (
+        <span key={`${n}-${i}`} className={i ? "-ml-1.5" : ""}>
+          <Avatar name={n} />
+        </span>
+      ))}
+      {extra > 0 ? (
+        <span className="-ml-1.5 inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-inset text-[9px] font-bold text-muted ring-2 ring-[color:var(--surface-raised)]">
+          +{extra}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * A progress ring, as on ClickUp's Box view.
+ *
+ * Takes a share rather than a count so the caller decides what "done" means,
+ * and renders nothing but the ring: the figure beside it is the caller's job,
+ * because a ring with a number baked in cannot say what it is a share of.
+ */
+export function Donut({
+  value,
+  size = 44,
+  label,
+  tone = "accent",
+}: {
+  /** 0 to 1. */
+  value: number;
+  size?: number;
+  label?: string;
+  tone?: Tone;
+}) {
+  const clamped = Math.max(0, Math.min(1, value));
+  const stroke = Math.max(3, Math.round(size * 0.1));
+  const r = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * r;
+  const token = {
+    neutral: "--pill-neutral",
+    accent: "--pill-accent",
+    positive: "--pill-positive",
+    caution: "--pill-caution",
+    critical: "--pill-critical",
+    info: "--pill-info",
+  }[tone];
+
+  return (
+    <span
+      className="relative inline-flex shrink-0 items-center justify-center"
+      style={{ width: size, height: size }}
+      role="img"
+      aria-label={label ?? `${Math.round(clamped * 100)}%`}
+    >
+      <svg width={size} height={size} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-inset" />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          stroke={`var(${token})`}
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - clamped)}
+        />
+      </svg>
+      <span className="tnum absolute text-[10px] font-bold">{Math.round(clamped * 100)}%</span>
     </span>
   );
 }
@@ -58,7 +194,7 @@ export function Card({
 }) {
   return (
     <section
-      className={`rounded-panel border border-line bg-raised shadow-[var(--shadow-card)] ${padded ? "p-4" : ""} ${className}`}
+      className={`rounded-panel border border-line bg-raised shadow-[var(--shadow-card)] ${padded ? "p-3.5" : ""} ${className}`}
     >
       {children}
     </section>
@@ -108,11 +244,14 @@ export function Stat({
     info: "text-info",
   }[tone];
   return (
-    <div className="relative overflow-hidden rounded-card border border-line bg-raised p-3" title={hint}>
+    <div
+      className="relative overflow-hidden rounded-card border border-line bg-raised px-3 py-2.5 transition-colors hover:border-line-strong"
+      title={hint}
+    >
       {tone !== "neutral" ? <Stripe tone={tone} /> : null}
-      <p className="text-[11px] font-medium uppercase tracking-wide text-faint">{label}</p>
-      <p className={`tnum mt-1 font-display text-[22px] leading-none font-semibold ${valueTone}`}>{value}</p>
-      {sub ? <p className="mt-1 text-[11.5px] leading-snug text-muted">{sub}</p> : null}
+      <p className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-faint">{label}</p>
+      <p className={`tnum mt-1.5 font-display text-[23px] leading-none font-bold ${valueTone}`}>{value}</p>
+      {sub ? <p className="mt-1.5 text-[11.5px] leading-snug text-muted">{sub}</p> : null}
     </div>
   );
 }
@@ -129,21 +268,23 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-4">
-      <div className="min-w-0 max-w-[68ch]">
-        {eyebrow ? (
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-accent">{eyebrow}</p>
-        ) : null}
-        <h1 className="font-display text-[24px] leading-tight font-semibold">{title}</h1>
-        {description ? <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{description}</p> : null}
+    <header className="mb-4 border-b border-line pb-3">
+      {eyebrow ? (
+        <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-faint">{eyebrow}</p>
+      ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-[21px] leading-tight font-bold">{title}</h1>
+        {actions ? <div className="flex shrink-0 flex-wrap items-center gap-1.5">{actions}</div> : null}
       </div>
-      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
+      {description ? (
+        <p className="mt-1.5 max-w-[80ch] text-[12.5px] leading-relaxed text-muted">{description}</p>
+      ) : null}
     </header>
   );
 }
 
 const BUTTON_BASE =
-  "inline-flex items-center justify-center gap-1.5 rounded-card border px-3 py-1.5 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 rounded-[6px] border px-2.5 py-[5px] text-[12.5px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 
 const BUTTON_VARIANTS = {
   primary: "border-accent bg-accent text-[color:var(--accent-ink)] hover:bg-accent-hover hover:border-accent-hover",
@@ -195,11 +336,18 @@ export function Empty({
   );
 }
 
-/** A horizontally scrollable table wrapper, so the page never scrolls sideways. */
+/**
+ * A horizontally scrollable table, so the page never scrolls sideways.
+ *
+ * Denser than before and with a hover row, because the tables in this product
+ * are for scanning dozens of rows rather than reading one.
+ */
 export function TableWrap({ children }: { children: ReactNode }) {
   return (
     <div className="-mx-4 overflow-x-auto px-4">
-      <table className="w-full min-w-[640px] border-collapse text-[13px]">{children}</table>
+      <table className="w-full min-w-[640px] border-collapse text-[13px] [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-sunken">
+        {children}
+      </table>
     </div>
   );
 }
@@ -216,7 +364,7 @@ export function Th({
   return (
     <th
       scope="col"
-      className={`border-b border-line px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wide text-faint ${
+      className={`border-b border-line px-2.5 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.05em] text-faint ${
         align === "right" ? "text-right" : align === "center" ? "text-center" : "text-left"
       } ${className}`}
     >
@@ -239,7 +387,7 @@ export function Td({
   return (
     <td
       colSpan={colSpan}
-      className={`border-b border-line/70 px-2.5 py-2 align-top ${
+      className={`border-b border-line/60 px-2.5 py-[7px] align-top ${
         align === "right" ? "text-right" : align === "center" ? "text-center" : "text-left"
       } ${className}`}
     >
@@ -340,7 +488,7 @@ export function Notice({
   }[tone];
 
   return (
-    <div className={`relative overflow-hidden rounded-panel border ${border} ${bg} py-3 pl-4 pr-3`}>
+    <div className={`relative overflow-hidden rounded-[8px] border ${border} ${bg} py-2.5 pl-3.5 pr-3`}>
       <Stripe tone={tone} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 max-w-[80ch]">
@@ -376,7 +524,7 @@ export function Field({
 }
 
 export const inputClass =
-  "w-full rounded-card border border-line bg-raised px-2.5 py-1.5 text-[13px] text-ink placeholder:text-faint focus:border-accent focus:outline-none focus-visible:outline-2 focus-visible:outline-accent";
+  "w-full rounded-[6px] border border-line bg-raised px-2.5 py-[5px] text-[12.5px] text-ink placeholder:text-faint transition-colors focus:border-accent focus:outline-none focus-visible:outline-2 focus-visible:outline-accent";
 
 export const selectClass = `${inputClass} appearance-none bg-raised pr-7`;
 

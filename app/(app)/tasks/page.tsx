@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { asc, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
-import { companies, deals, tasks } from "@/lib/db/schema";
+import { companies, deals, tasks, users } from "@/lib/db/schema";
 import { requireSession } from "@/lib/services/session";
 import { saveTaskAction } from "@/app/actions";
 import {
@@ -16,10 +16,34 @@ import {
   buttonClass,
   inputClass,
   selectClass,
+  type Tone,
 } from "@/components/ui";
+import {
+  Board,
+  BoardCard,
+  BoardColumn,
+  Toolbar,
+  WorkloadCard,
+  type ViewKind,
+} from "@/components/views";
 import { formatDate, formatNumber, formatRelative, humanise, isPast } from "@/lib/format";
 
-export default async function TasksPage() {
+const TASK_STATUSES = ["open", "in_progress", "done", "cancelled"] as const;
+
+const STATUS_TONE: Record<string, Tone> = {
+  open: "neutral",
+  in_progress: "accent",
+  done: "positive",
+  cancelled: "neutral",
+};
+
+export default async function TasksPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
+  const params = await searchParams;
+  const view: ViewKind = params.view === "board" ? "board" : params.view === "box" ? "box" : "list";
   const session = await requireSession();
   const db = await getDb();
   const org = session.organisationId;
@@ -39,9 +63,11 @@ export default async function TasksPage() {
         companyId: tasks.companyId,
         companyName: companies.name,
         dealId: tasks.dealId,
+        assignedTo: users.name,
       })
       .from(tasks)
       .leftJoin(companies, eq(tasks.companyId, companies.id))
+      .leftJoin(users, eq(tasks.assignedToUserId, users.id))
       .where(eq(tasks.organisationId, org))
       .orderBy(
         asc(sql`case when ${tasks.status} = 'done' then 1 else 0 end`),
@@ -58,6 +84,26 @@ export default async function TasksPage() {
   const fromAgent = open.filter((t) => t.createdByAgent);
   const done = rows.filter((t) => t.status === "done");
 
+  /*
+   * Workload per person, counted from what is actually assigned. Tasks with
+   * nobody on them are their own row rather than being spread across the
+   * team, because unassigned work is a real and separate problem.
+   */
+  const byPerson = new Map<string, { notDone: number; done: number; next: typeof rows }>();
+  for (const task of rows) {
+    const who = task.assignedTo ?? "Unassigned";
+    const entry = byPerson.get(who) ?? { notDone: 0, done: 0, next: [] as typeof rows };
+    if (task.status === "done" || task.status === "cancelled") entry.done += 1;
+    else {
+      entry.notDone += 1;
+      if (entry.next.length < 4) entry.next.push(task);
+    }
+    byPerson.set(who, entry);
+  }
+  const workload = [...byPerson.entries()]
+    .map(([name, v]) => ({ name, ...v }))
+    .sort((a, b) => b.notDone - a.notDone);
+
   return (
     <>
       <PageHeader
@@ -73,6 +119,92 @@ export default async function TasksPage() {
         <Stat label="Completed" value={formatNumber(done.length)} tone={done.length ? "positive" : "neutral"} />
       </div>
 
+      <Toolbar
+        views={[
+          { kind: "list", label: "List", href: "/tasks" },
+          { kind: "board", label: "Board", href: "/tasks?view=board" },
+          { kind: "box", label: "Box", href: "/tasks?view=box" },
+        ]}
+        active={view}
+        meta={`${formatNumber(rows.length)} ${rows.length === 1 ? "task" : "tasks"}`}
+      />
+
+      {view === "board" ? (
+        <Board>
+          {TASK_STATUSES.map((status) => {
+            const inStatus = rows.filter((t) => t.status === status);
+            return (
+              <BoardColumn
+                key={status}
+                title={humanise(status)}
+                tone={STATUS_TONE[status]}
+                count={inStatus.length}
+              >
+                {inStatus.map((task) => (
+                  <BoardCard
+                    key={task.id}
+                    title={task.title}
+                    priority={task.priority === "high" ? "high" : task.priority === "low" ? "low" : "moderate"}
+                    priorityLabel={`${humanise(task.priority)} priority`}
+                    owners={task.assignedTo ? [task.assignedTo] : []}
+                    meta={
+                      <span className="flex flex-wrap items-center gap-1">
+                        <Badge tone="neutral" soft>
+                          {humanise(task.kind)}
+                        </Badge>
+                        {task.createdByAgent ? <Badge tone="info">agent</Badge> : null}
+                      </span>
+                    }
+                    footer={
+                      task.dueAt
+                        ? `${isPast(task.dueAt) && task.status !== "done" ? "Overdue " : "Due "}${formatRelative(task.dueAt)}`
+                        : undefined
+                    }
+                  />
+                ))}
+                {!inStatus.length ? (
+                  <p className="px-1 py-3 text-center text-[11px] text-faint">Empty</p>
+                ) : null}
+              </BoardColumn>
+            );
+          })}
+        </Board>
+      ) : view === "box" ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {workload.map((person) => (
+            <WorkloadCard
+              key={person.name}
+              name={person.name}
+              notDone={person.notDone}
+              done={person.done}
+            >
+              <ul className="flex flex-col gap-1">
+                {person.next.map((t) => (
+                  <li key={t.id} className="flex items-center justify-between gap-2 text-[11.5px]">
+                    <span className="min-w-0 truncate">{t.title}</span>
+                    {t.dueAt ? (
+                      <span className={`shrink-0 ${isPast(t.dueAt) ? "font-semibold text-critical" : "text-faint"}`}>
+                        {formatRelative(t.dueAt)}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+                {!person.next.length ? (
+                  <li className="text-[11.5px] text-faint">Nothing outstanding</li>
+                ) : null}
+              </ul>
+            </WorkloadCard>
+          ))}
+          {!workload.length ? (
+            <Card className="sm:col-span-2 lg:col-span-3">
+              <Empty
+                title="Nothing is assigned to anyone"
+                detail="Tasks with no assignee are grouped as unassigned. Assign one and it will appear here as a person's workload."
+              />
+            </Card>
+          ) : null}
+        </div>
+      ) : (
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <Card>
@@ -197,6 +329,7 @@ export default async function TasksPage() {
           </Card>
         </div>
       </div>
+      )}
     </>
   );
 }

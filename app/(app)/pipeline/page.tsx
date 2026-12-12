@@ -13,15 +13,66 @@ import {
   Field,
   PageHeader,
   Stat,
+  TableWrap,
+  Td,
+  Th,
   buttonClass,
   inputClass,
   selectClass,
+  type Tone,
 } from "@/components/ui";
+import {
+  Board,
+  BoardCard,
+  BoardColumn,
+  GroupSection,
+  Toolbar,
+  type Priority,
+  type ViewKind,
+} from "@/components/views";
 import { daysSince, formatMoney, formatNumber, formatRelative, humanise } from "@/lib/format";
 
 const OPEN_STAGES = PIPELINE_STAGES.filter((s) => s !== "won" && s !== "lost");
 
-export default async function PipelinePage() {
+/** A colour per stage, so a stage reads the same on every view. */
+const STAGE_TONE: Record<string, Tone> = {
+  new_prospect: "neutral",
+  researched: "neutral",
+  qualified: "info",
+  outreach_prepared: "info",
+  contacted: "accent",
+  replied: "accent",
+  interested: "accent",
+  meeting_booked: "caution",
+  proposal_sent: "caution",
+  won: "positive",
+  lost: "critical",
+};
+
+/**
+ * How long a deal has sat, as a mark on the card.
+ *
+ * Deliberately not called a priority: nobody set one. It is days since the
+ * stage last changed, which is measured, and the label says so.
+ */
+function ageOf(stage: string, changedAt: Date | null): { priority: Priority; label: string; detail: string } {
+  if (stage === "won" || stage === "lost") {
+    return { priority: "none", label: "Closed", detail: changedAt ? formatRelative(changedAt) : "—" };
+  }
+  const days = daysSince(changedAt);
+  if (days >= 14) return { priority: "high", label: "Stalled", detail: `${days} ${days === 1 ? "day" : "days"} here` };
+  if (days >= 7) return { priority: "moderate", label: "Slowing", detail: `${days} ${days === 1 ? "day" : "days"} here` };
+  return { priority: "low", label: "Moving", detail: `${days} ${days === 1 ? "day" : "days"} here` };
+}
+
+export default async function PipelinePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string; empty?: string }>;
+}) {
+  const params = await searchParams;
+  const view: ViewKind = params.view === "list" ? "list" : params.view === "table" ? "table" : "board";
+  const showEmpty = params.empty === "1";
   const session = await requireSession();
   const db = await getDb();
   const org = session.organisationId;
@@ -61,6 +112,14 @@ export default async function PipelinePage() {
   const lostDeals = byStage("lost");
   const winRate = wonDeals.length + lostDeals.length > 0 ? wonDeals.length / (wonDeals.length + lostDeals.length) : 0;
 
+  /*
+   * Eleven columns of which most are empty is a lot of scrolling for no
+   * information. Empty stages are hidden by default and counted, so nothing
+   * disappears silently.
+   */
+  const hiddenStages = PIPELINE_STAGES.filter((stage) => byStage(stage).length === 0);
+  const visibleStages = showEmpty ? [...PIPELINE_STAGES] : PIPELINE_STAGES.filter((stage) => byStage(stage).length > 0);
+
   return (
     <>
       <PageHeader
@@ -82,6 +141,16 @@ export default async function PipelinePage() {
         />
       </div>
 
+      <Toolbar
+        views={[
+          { kind: "board", label: "Board", href: "/pipeline" },
+          { kind: "list", label: "List", href: "/pipeline?view=list" },
+          { kind: "table", label: "Table", href: "/pipeline?view=table" },
+        ]}
+        active={view}
+        meta={`${formatNumber(dealRows.length)} ${dealRows.length === 1 ? "deal" : "deals"} across ${PIPELINE_STAGES.length} stages`}
+      />
+
       {!dealRows.length ? (
         <Card>
           <Empty
@@ -89,75 +158,175 @@ export default async function PipelinePage() {
             detail="The sales agent proposes an opportunity when a prospect replies with interest, and you confirm it. You can also add one by hand below."
           />
         </Card>
-      ) : (
-        <div className="-mx-4 overflow-x-auto px-4 pb-2">
-          <div className="flex min-w-max gap-3">
-            {PIPELINE_STAGES.map((stage) => {
-              const stageDeals = byStage(stage);
-              const stageValue = stageDeals.reduce((sum, d) => sum + (d.value ?? 0), 0);
-              return (
-                <section key={stage} className="flex w-[232px] shrink-0 flex-col rounded-panel border border-line bg-sunken">
-                  <header className="border-b border-line px-3 py-2">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <h2 className="text-[12px] font-semibold">{humanise(stage)}</h2>
-                      <span className="tnum text-[11px] text-faint">{formatNumber(stageDeals.length)}</span>
-                    </div>
-                    {stageValue > 0 ? (
-                      <p className="tnum text-[11px] text-muted">{formatMoney(stageValue, "GBP", { compact: true })}</p>
-                    ) : null}
-                  </header>
-                  <ul className="flex min-h-[80px] flex-col gap-2 p-2">
-                    {stageDeals.map((deal) => {
-                      const daysInStage = daysSince(deal.stageChangedAt);
-                      const stale = daysInStage >= 14 && !["won", "lost"].includes(deal.stage);
-                      return (
-                        <li key={deal.id} className="rounded-card border border-line bg-raised p-2.5">
-                          <p className="text-[12px] font-medium leading-snug">{deal.name}</p>
-                          {deal.companyId ? (
-                            <Link href={`/companies/${deal.companyId}`} className="text-[11px] text-muted hover:text-accent hover:underline">
-                              {deal.companyName}
-                            </Link>
-                          ) : null}
-                          <div className="mt-1 flex flex-wrap items-center gap-1">
+      ) : view === "board" ? (
+        <>
+          {hiddenStages.length && !showEmpty ? (
+            <p className="mb-2 text-[11.5px] text-faint">
+              {hiddenStages.length} empty {hiddenStages.length === 1 ? "stage is" : "stages are"} hidden
+              {" — "}
+              <Link href="/pipeline?empty=1" className="font-medium text-accent hover:underline">
+                show all {PIPELINE_STAGES.length}
+              </Link>
+            </p>
+          ) : hiddenStages.length === 0 ? null : (
+            <p className="mb-2 text-[11.5px] text-faint">
+              Showing every stage.{" "}
+              <Link href="/pipeline" className="font-medium text-accent hover:underline">
+                Hide the {hiddenStages.length} empty
+              </Link>
+            </p>
+          )}
+        <Board>
+          {visibleStages.map((stage) => {
+            const stageDeals = byStage(stage);
+            const stageValue = stageDeals.reduce((sum, d) => sum + (d.value ?? 0), 0);
+            return (
+              <BoardColumn
+                key={stage}
+                title={humanise(stage)}
+                tone={STAGE_TONE[stage] ?? "neutral"}
+                count={stageDeals.length}
+                subtitle={stageValue > 0 ? formatMoney(stageValue, "GBP", { compact: true }) : undefined}
+              >
+                {stageDeals.map((deal) => {
+                  const age = ageOf(deal.stage, deal.stageChangedAt);
+                  return (
+                    <BoardCard
+                      key={deal.id}
+                      title={deal.name}
+                      priority={age.priority}
+                      priorityLabel={age.label}
+                      meta={
+                        <>
+                          {deal.companyName ? <span className="block truncate">{deal.companyName}</span> : null}
+                          <span className="mt-1 flex flex-wrap items-center gap-1">
                             {deal.value ? (
-                              <span className="tnum text-[11.5px] font-semibold">{formatMoney(deal.value, deal.currency)}</span>
+                              <span className="tnum text-[12px] font-bold text-ink">
+                                {formatMoney(deal.value, deal.currency)}
+                              </span>
                             ) : null}
                             {deal.sourceKind === "ai_agent" ? <Badge tone="info">agent</Badge> : null}
                             {deal.sourceKind === "outbound_campaign" ? <Badge tone="accent">outbound</Badge> : null}
-                          </div>
-                          <p className={`mt-1 text-[10.5px] ${stale ? "font-semibold text-caution" : "text-faint"}`}>
-                            {stale ? `Stalled ${daysInStage} days` : `Moved ${formatRelative(deal.stageChangedAt)}`}
-                          </p>
-                          {!["won", "lost"].includes(deal.stage) ? (
-                            <form action={moveDealStageAction} className="mt-1.5">
-                              <input type="hidden" name="dealId" value={deal.id} />
-                              <select
-                                name="stage"
-                                defaultValue={deal.stage}
-                                className="w-full rounded-card border border-line bg-sunken px-1.5 py-1 text-[11px]"
-                                aria-label={`Move ${deal.name} to another stage`}
-                              >
-                                {PIPELINE_STAGES.map((s) => (
-                                  <option key={s} value={s}>
-                                    {humanise(s)}
-                                  </option>
-                                ))}
-                              </select>
-                              <button type="submit" className="mt-1 w-full rounded-card border border-line bg-raised px-1.5 py-1 text-[11px] hover:bg-inset">
-                                Move
-                              </button>
-                            </form>
-                          ) : null}
-                        </li>
-                      );
-                    })}
-                    {!stageDeals.length ? <li className="px-1 py-2 text-[11px] text-faint">Empty</li> : null}
-                  </ul>
-                </section>
-              );
-            })}
-          </div>
+                          </span>
+                        </>
+                      }
+                      footer={age.detail}
+                    />
+                  );
+                })}
+                {!stageDeals.length ? (
+                  <p className="px-1 py-3 text-center text-[11px] text-faint">Empty</p>
+                ) : null}
+              </BoardColumn>
+            );
+          })}
+        </Board>
+        </>
+      ) : view === "list" ? (
+        <div>
+          {PIPELINE_STAGES.filter((stage) => byStage(stage).length).map((stage) => {
+            const stageDeals = byStage(stage);
+            const stageValue = stageDeals.reduce((sum, d) => sum + (d.value ?? 0), 0);
+            return (
+              <GroupSection
+                key={stage}
+                title={humanise(stage)}
+                tone={STAGE_TONE[stage] ?? "neutral"}
+                count={stageDeals.length}
+                summary={stageValue > 0 ? formatMoney(stageValue, "GBP", { compact: true }) : undefined}
+              >
+                <ul className="divide-y divide-line">
+                  {stageDeals.map((deal) => {
+                    const age = ageOf(deal.stage, deal.stageChangedAt);
+                    return (
+                      <li
+                        key={deal.id}
+                        className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 transition-colors hover:bg-sunken"
+                      >
+                        <span
+                          aria-hidden
+                          className="h-4 w-1 shrink-0 rounded-full"
+                          style={{ background: `var(--priority-${age.priority === "none" ? "low" : age.priority})` }}
+                        />
+                        <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium">{deal.name}</span>
+                        {deal.companyName ? (
+                          <span className="hidden w-40 truncate text-[11.5px] text-muted sm:block">
+                            {deal.companyName}
+                          </span>
+                        ) : null}
+                        <span className="tnum w-20 text-right text-[12px] font-semibold">
+                          {deal.value ? formatMoney(deal.value, deal.currency, { compact: true }) : "—"}
+                        </span>
+                        <span className="w-28 text-right text-[11px] text-faint">{age.detail}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </GroupSection>
+            );
+          })}
         </div>
+      ) : (
+        <Card padded={false}>
+          <div className="p-3">
+            <TableWrap>
+              <thead>
+                <tr>
+                  <Th>#</Th>
+                  <Th>Deal</Th>
+                  <Th>Stage</Th>
+                  <Th>Company</Th>
+                  <Th align="right">Value</Th>
+                  <Th>Source</Th>
+                  <Th align="right">In stage</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {dealRows.map((deal, i) => {
+                  const age = ageOf(deal.stage, deal.stageChangedAt);
+                  return (
+                    <tr key={deal.id} className="border-t border-line">
+                      <Td>
+                        <span className="tnum text-[11.5px] text-faint">{i + 1}</span>
+                      </Td>
+                      <Td>
+                        <span className="text-[12.5px] font-medium">{deal.name}</span>
+                      </Td>
+                      <Td>
+                        <Badge tone={STAGE_TONE[deal.stage] ?? "neutral"}>{humanise(deal.stage)}</Badge>
+                      </Td>
+                      <Td>
+                        {deal.companyId ? (
+                          <Link
+                            href={`/companies/${deal.companyId}`}
+                            className="text-[12px] text-muted hover:text-accent hover:underline"
+                          >
+                            {deal.companyName}
+                          </Link>
+                        ) : (
+                          <span className="text-[12px] text-faint">—</span>
+                        )}
+                      </Td>
+                      <Td align="right">
+                        <span className="tnum text-[12.5px] font-semibold">
+                          {deal.value ? formatMoney(deal.value, deal.currency) : "—"}
+                        </span>
+                      </Td>
+                      <Td>
+                        <span className="text-[11.5px] text-muted">{humanise(deal.sourceKind)}</span>
+                      </Td>
+                      <Td align="right">
+                        <span className={`text-[11.5px] ${age.priority === "high" ? "font-semibold text-caution" : "text-faint"}`}>
+                          {age.detail}
+                        </span>
+                      </Td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </TableWrap>
+          </div>
+        </Card>
       )}
 
       <div className="mt-4">

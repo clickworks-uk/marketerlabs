@@ -4,7 +4,7 @@ import { agentActions, threads } from "@/lib/db/schema";
 import { balanceFor } from "@/lib/credits";
 import { currentSession } from "@/lib/services/session";
 import { Sidebar } from "@/components/nav";
-import { Notice } from "@/components/ui";
+import { EnvStrip } from "@/components/env-strip";
 import { aiEnabled, config, usingEmbeddedDatabase, usingEphemeralDatabase } from "@/lib/config";
 
 // Every screen here reads live, per-organisation data, so nothing is cacheable.
@@ -55,42 +55,78 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         unreadReplies={Number(unread[0]?.total ?? 0)}
       />
 
-      <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
-        <div className="mx-auto max-w-[1180px]">
-          {/* Two facts a user must never have to guess at. */}
-          {(!config.liveSending || usingEmbeddedDatabase || usingEphemeralDatabase || !aiEnabled) && (
-            <div className="mb-5 flex flex-col gap-2">
-              {!config.liveSending && (
-                <Notice tone="caution" title="Rehearsal mode: no email leaves this installation">
-                  Campaigns schedule, render, record and report exactly as they would live, but nothing is handed to a
-                  sending provider. Set <code className="font-mono text-[12px]">MARKETERLABS_LIVE_SENDING=1</code> and
-                  connect a mailbox to send for real.
-                </Notice>
-              )}
-              {usingEphemeralDatabase && (
-                <Notice tone="caution" title="This is a preview: anything you enter will be lost">
-                  There is no database attached, so the app is running on an in-memory copy that is rebuilt from
-                  the migrations and sample data every time the server starts. Everything works and nothing
-                  persists. Set <code className="font-mono text-[12px]">DATABASE_URL</code> to a Postgres
-                  connection string and this becomes a real installation with no other change.
-                </Notice>
-              )}
-              {usingEmbeddedDatabase && !usingEphemeralDatabase && (
-                <Notice tone="info" title="Running on the embedded database">
-                  Data is stored in <code className="font-mono text-[12px]">./data/pglite</code>. It is real Postgres,
-                  so moving to a hosted database is a connection string — set{" "}
-                  <code className="font-mono text-[12px]">DATABASE_URL</code> and run the migrations.
-                </Notice>
-              )}
-              {!aiEnabled && (
-                <Notice tone="neutral" title="No model configured, so the rule engines are in use">
-                  Natural-language search, scoring, research, outreach and reply classification all work without a
-                  model and are labelled <strong>Rules</strong> where they appear. Set{" "}
-                  <code className="font-mono text-[12px]">AI_GATEWAY_API_KEY</code> for the AI paths.
-                </Notice>
-              )}
-            </div>
-          )}
+      <main className="min-w-0 flex-1 px-4 py-4 sm:px-5 lg:px-6">
+        <div className="mx-auto max-w-[1320px]">
+          <EnvStrip
+            facts={[
+              ...(!config.liveSending
+                ? [
+                    {
+                      label: "Rehearsal",
+                      tone: "caution" as const,
+                      title: "No email leaves this installation",
+                      detail: (
+                        <>
+                          Campaigns schedule, render, record and report exactly as they would live, but nothing is
+                          handed to a sending provider. Set{" "}
+                          <code className="font-mono text-[11.5px]">MARKETERLABS_LIVE_SENDING=1</code> and connect a
+                          mailbox to send for real.
+                        </>
+                      ),
+                    },
+                  ]
+                : []),
+              ...(usingEphemeralDatabase
+                ? [
+                    {
+                      label: "Nothing saved",
+                      tone: "critical" as const,
+                      title: "A preview: anything you enter will be lost",
+                      detail: (
+                        <>
+                          No database is attached, so this runs on an in-memory copy rebuilt from the migrations and
+                          sample data every time the server starts. Everything works and nothing persists. Set{" "}
+                          <code className="font-mono text-[11.5px]">DATABASE_URL</code> to a Postgres connection
+                          string and it becomes a real installation with no other change.
+                        </>
+                      ),
+                    },
+                  ]
+                : []),
+              ...(usingEmbeddedDatabase && !usingEphemeralDatabase
+                ? [
+                    {
+                      label: "Embedded DB",
+                      tone: "info" as const,
+                      title: "Running on the embedded database",
+                      detail: (
+                        <>
+                          Data is stored in <code className="font-mono text-[11.5px]">./data/pglite</code>. It is real
+                          Postgres, so moving to a hosted database is a connection string — set{" "}
+                          <code className="font-mono text-[11.5px]">DATABASE_URL</code> and run the migrations.
+                        </>
+                      ),
+                    },
+                  ]
+                : []),
+              ...(!aiEnabled
+                ? [
+                    {
+                      label: "Rules engine",
+                      tone: "neutral" as const,
+                      title: "No model configured",
+                      detail: (
+                        <>
+                          Natural-language search, scoring, research, outreach and reply classification all work
+                          without a model and are labelled <strong>Rules</strong> where they appear. Set{" "}
+                          <code className="font-mono text-[11.5px]">AI_GATEWAY_API_KEY</code> for the AI paths.
+                        </>
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
+          />
           {children}
         </div>
       </main>
