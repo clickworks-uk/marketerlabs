@@ -86,7 +86,7 @@ export function CopyReview({ usableClaims, hasVoice }: { usableClaims: number; h
 
           {result.voiceScore !== null ? (
             <div className="mb-4 max-w-[320px]">
-              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-faint">
+              <p className="mb-1 text-[11px] uppercase tracking-[0.14em] text-faint">
                 How closely it reads like you
               </p>
               <Meter value={result.voiceScore} label="voice match" />
@@ -101,7 +101,7 @@ export function CopyReview({ usableClaims, hasVoice }: { usableClaims: number; h
             .filter((group) => group.items.length)
             .map((group) => (
               <div key={group.label} className="mb-4 last:mb-0">
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-faint">{group.label}</p>
+                <p className="mb-1.5 text-[11px] uppercase tracking-[0.14em] text-faint">{group.label}</p>
                 <ul className="flex flex-col gap-2">
                   {group.items.map((finding, index) => (
                     <li
@@ -110,7 +110,7 @@ export function CopyReview({ usableClaims, hasVoice }: { usableClaims: number; h
                     >
                       <Stripe tone={finding.kind === "good" ? "positive" : group.tone} />
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <p className="text-[12.5px] font-semibold">{finding.title}</p>
+                        <p className="text-[12.5px]">{finding.title}</p>
                         <Badge tone={finding.kind === "good" ? "positive" : group.tone}>
                           {finding.kind.replace(/_/g, " ")}
                         </Badge>

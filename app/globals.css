@@ -342,6 +342,34 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+
+    /*
+     * Retroica ships one weight. Asking for 600 or 700 would have the browser
+     * draw a fake bold by thickening the strokes, which on a geometric face
+     * fills in the counters and looks like a rendering fault.
+     *
+     * So weight is not an emphasis channel in this design at all. It is turned
+     * off at the root rather than left to discipline, and emphasis is carried
+     * by ink against muted, by size, by case and tracking, or by a fill.
+     *
+     * Deliberately `font-synthesis-weight` and not the `font-synthesis`
+     * shorthand: the shorthand would also stop the browser slanting an
+     * oblique, and the three places this product sets text in italic — an
+     * erased contact, a withheld figure — have nothing else to say it with.
+     */
+    font-synthesis-weight: none;
+  }
+
+  /*
+   * Emphasis inside a paragraph. Every <strong> in this product sits in muted
+   * explanatory prose — "you are only charged for fields a provider actually
+   * returns", "labelled Rules where they appear" — so going to full ink is
+   * both the available signal and the right one.
+   */
+  b,
+  strong {
+    font-weight: inherit;
+    color: var(--ink);
   }
 
   /*

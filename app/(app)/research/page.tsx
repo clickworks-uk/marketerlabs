@@ -154,7 +154,7 @@ export default async function ResearchPage() {
                       }
                     />
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <Link href={`/companies/${profile.companyId}`} className="text-[13px] font-semibold hover:text-accent hover:underline">
+                      <Link href={`/companies/${profile.companyId}`} className="text-[13px] hover:text-accent hover:underline">
                         {profile.companyName}
                       </Link>
                       <span className="flex flex-wrap items-center gap-1.5">

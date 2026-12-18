@@ -89,7 +89,7 @@ export default async function MeetingsPage() {
                 {upcoming.map((meeting) => (
                   <li key={meeting.id} className="rounded-card border border-line bg-sunken p-3">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="text-[13px] font-semibold">{meeting.title}</span>
+                      <span className="text-[13px]">{meeting.title}</span>
                       <span className="flex gap-1">
                         <Badge
                           tone={
@@ -143,7 +143,7 @@ export default async function MeetingsPage() {
                 {profiles.map((profile) => (
                   <li key={profile.id} className="rounded-card border border-line bg-sunken p-3">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-[12.5px] font-semibold">{profile.name}</span>
+                      <span className="text-[12.5px]">{profile.name}</span>
                       <Badge tone={profile.isActive ? "positive" : "neutral"}>
                         {profile.isActive ? "active" : "paused"}
                       </Badge>

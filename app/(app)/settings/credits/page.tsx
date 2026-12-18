@@ -108,7 +108,7 @@ export default async function CreditsPage() {
                         {entry.provider ? <div className="text-[11px] text-faint">{entry.provider}</div> : null}
                       </Td>
                       <Td className="max-w-[260px] text-[12px] text-muted">{entry.description}</Td>
-                      <Td align="right" className="tnum font-semibold">
+                      <Td align="right" className="tnum">
                         {entry.kind === "debit" ? "−" : entry.kind === "credit" || entry.kind === "refund" ? "+" : ""}
                         {formatNumber(entry.amount)}
                       </Td>
@@ -135,7 +135,7 @@ export default async function CreditsPage() {
                     <li key={row.operation}>
                       <div className="mb-1 flex items-baseline justify-between gap-2">
                         <span className="text-[12px]">{row.label}</span>
-                        <span className="tnum text-[12px] font-semibold">{formatNumber(row.credits)}</span>
+                        <span className="tnum text-[12px]">{formatNumber(row.credits)}</span>
                       </div>
                       <Meter value={(row.credits / maxMonthly) * 100} showValue={false} tone="accent" label={row.label} />
                       <p className="text-[10.5px] text-faint">{formatNumber(row.operations)} operations</p>
@@ -155,7 +155,7 @@ export default async function CreditsPage() {
                     <span className="block text-[11px] text-faint">per {price.unitLabel}</span>
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="tnum text-[13px] font-semibold">{price.costPerUnit}</span>
+                    <span className="tnum text-[13px]">{price.costPerUnit}</span>
                     {price.chargeOnFailure ? (
                       <Badge tone="caution" title={price.chargeOnFailureJustification ?? undefined}>
                         charged on failure

@@ -221,7 +221,7 @@ export default async function InboxPage({
                     >
                       <Stripe tone={CATEGORY_TONE[thread.category] ?? "neutral"} />
                       <div className="flex items-baseline justify-between gap-2">
-                        <span className="truncate text-[12.5px] font-semibold">
+                        <span className="truncate text-[12.5px]">
                           {[thread.firstName, thread.lastName].filter(Boolean).join(" ") || thread.email || "Unknown sender"}
                         </span>
                         {thread.hasUnread ? <Badge tone="accent">new</Badge> : null}
@@ -283,7 +283,7 @@ export default async function InboxPage({
                         }`}
                       >
                         <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-                          <span className="text-[11.5px] font-semibold">
+                          <span className="text-[11.5px]">
                             {message.direction === "inbound" ? "They wrote" : "We sent"}
                           </span>
                           <span className="flex items-center gap-1.5">

@@ -140,7 +140,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
             <div>
               <div className="mb-1 flex items-baseline justify-between gap-2">
                 <span className="text-[11.5px] text-muted">Budget spent</span>
-                <span className="tnum text-[12.5px] font-semibold">
+                <span className="tnum text-[12.5px]">
                   {pacing.shareOfBudgetSpent === null ? "—" : formatPercent(pacing.shareOfBudgetSpent, 0)}
                 </span>
               </div>
@@ -217,7 +217,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
               ] as const).map(({ label, test }) => (
                 <div key={label} className="rounded-card border border-line bg-sunken p-3">
                   <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[12.5px] font-semibold">{label}</p>
+                    <p className="text-[12.5px]">{label}</p>
                     {test.winner ? (
                       <Badge tone="positive">{test.winner} ahead</Badge>
                     ) : (
@@ -259,7 +259,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           {creatives.length ? (
             <>
               <div className="mt-4 border-t border-line pt-3">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-faint">Variants</p>
+                <p className="mb-2 text-[11px] uppercase tracking-[0.14em] text-faint">Variants</p>
                 <ul className="flex flex-col divide-y divide-line">
                   {creatives.map((c) => {
                     const t = tests.totals.get(c.id);
@@ -268,7 +268,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                       <li key={c.id} className="py-2">
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="min-w-0 max-w-[40ch]">
-                            <p className="text-[12.5px] font-semibold">
+                            <p className="text-[12.5px]">
                               {c.label}
                               {c.headline ? <span className="font-normal text-muted"> — {c.headline}</span> : null}
                             </p>
@@ -315,7 +315,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                 </ul>
               </div>
               <div className="mt-3 border-t border-line pt-3">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-faint">
+                <p className="mb-2 text-[11px] uppercase tracking-[0.14em] text-faint">
                   Record what a variant did
                 </p>
                 <RecordCreativeResult

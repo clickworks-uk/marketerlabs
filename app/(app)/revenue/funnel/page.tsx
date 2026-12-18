@@ -59,14 +59,14 @@ export default async function FunnelPage({
       {/* Filters in one row, above the figures. */}
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-line bg-raised px-3 py-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-faint">Period</span>
+          <span className="text-[11px] uppercase tracking-[0.14em] text-faint">Period</span>
           {WINDOWS.map((w) => (
             <Link
               key={w.days}
               href={href({ days: w.days })}
               aria-current={days === w.days ? "page" : undefined}
               className={`rounded-card px-2 py-1 text-[12px] ${
-                days === w.days ? "bg-accent-soft font-semibold text-accent" : "text-muted hover:bg-inset"
+                days === w.days ? "bg-accent-soft text-accent" : "text-muted hover:bg-inset"
               }`}
             >
               {w.label}
@@ -75,11 +75,11 @@ export default async function FunnelPage({
         </div>
         {campaignRows.length ? (
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-faint">Campaign</span>
+            <span className="text-[11px] uppercase tracking-[0.14em] text-faint">Campaign</span>
             <Link
               href={href({ campaign: "" })}
               className={`rounded-card px-2 py-1 text-[12px] ${
-                !campaignId ? "bg-accent-soft font-semibold text-accent" : "text-muted hover:bg-inset"
+                !campaignId ? "bg-accent-soft text-accent" : "text-muted hover:bg-inset"
               }`}
             >
               All
@@ -89,7 +89,7 @@ export default async function FunnelPage({
                 key={c.id}
                 href={href({ campaign: c.id })}
                 className={`rounded-card px-2 py-1 text-[12px] ${
-                  campaignId === c.id ? "bg-accent-soft font-semibold text-accent" : "text-muted hover:bg-inset"
+                  campaignId === c.id ? "bg-accent-soft text-accent" : "text-muted hover:bg-inset"
                 }`}
               >
                 {c.name}
@@ -175,7 +175,7 @@ export default async function FunnelPage({
                       <p className="mt-0.5 max-w-[42ch] text-[11.5px] leading-snug text-muted">{step.definition}</p>
                     </Td>
                     <Td align="right">
-                      <span className="tnum text-[13px] font-semibold">{formatNumber(step.count)}</span>
+                      <span className="tnum text-[13px]">{formatNumber(step.count)}</span>
                     </Td>
                     <Td align="right">
                       {step.fromPrevious.denominator > 0 ? (

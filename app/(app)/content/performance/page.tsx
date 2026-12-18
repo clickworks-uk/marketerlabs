@@ -135,7 +135,7 @@ export default async function PerformancePage() {
                             <ul className="flex flex-col gap-0.5">
                               {metrics.map(([metric, value]) => (
                                 <li key={metric} className="tnum text-[12.5px]">
-                                  <span className="font-semibold">{formatNumber(value)}</span>{" "}
+                                  <span>{formatNumber(value)}</span>{" "}
                                   <span className="text-muted">{humanise(metric).toLowerCase()}</span>
                                 </li>
                               ))}

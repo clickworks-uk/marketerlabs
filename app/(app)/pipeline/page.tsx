@@ -201,7 +201,7 @@ export default async function PipelinePage({
                           {deal.companyName ? <span className="block truncate">{deal.companyName}</span> : null}
                           <span className="mt-1 flex flex-wrap items-center gap-1">
                             {deal.value ? (
-                              <span className="tnum text-[12px] font-bold text-ink">
+                              <span className="tnum text-[12px] text-ink">
                                 {formatMoney(deal.value, deal.currency)}
                               </span>
                             ) : null}
@@ -254,7 +254,7 @@ export default async function PipelinePage({
                             {deal.companyName}
                           </span>
                         ) : null}
-                        <span className="tnum w-20 text-right text-[12px] font-semibold">
+                        <span className="tnum w-20 text-right text-[12px]">
                           {deal.value ? formatMoney(deal.value, deal.currency, { compact: true }) : "—"}
                         </span>
                         <span className="w-28 text-right text-[11px] text-faint">{age.detail}</span>
@@ -308,7 +308,7 @@ export default async function PipelinePage({
                         )}
                       </Td>
                       <Td align="right">
-                        <span className="tnum text-[12.5px] font-semibold">
+                        <span className="tnum text-[12.5px]">
                           {deal.value ? formatMoney(deal.value, deal.currency) : "—"}
                         </span>
                       </Td>
@@ -316,7 +316,7 @@ export default async function PipelinePage({
                         <span className="text-[11.5px] text-muted">{humanise(deal.sourceKind)}</span>
                       </Td>
                       <Td align="right">
-                        <span className={`text-[11.5px] ${age.priority === "high" ? "font-semibold text-caution" : "text-faint"}`}>
+                        <span className={`text-[11.5px] ${age.priority === "high" ? "text-caution" : "text-faint"}`}>
                           {age.detail}
                         </span>
                       </Td>

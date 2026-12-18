@@ -75,7 +75,7 @@ export default async function BrandPage() {
                     className="relative overflow-hidden rounded-card border border-line bg-sunken py-2 pl-3.5 pr-3"
                   >
                     <Stripe tone="caution" />
-                    <p className="text-[12.5px] font-semibold">{item.label}</p>
+                    <p className="text-[12.5px]">{item.label}</p>
                     <p className="mt-0.5 text-[12px] leading-snug text-muted">{item.why}</p>
                   </li>
                 ))}
@@ -161,7 +161,7 @@ export default async function BrandPage() {
               <input type="hidden" name="approvedClaims" value={freeTextClaims.join("\n")} />
 
               <div className="sm:col-span-2 border-t border-line pt-3">
-                <h3 className="mb-2 text-[13px] font-semibold">Ideal customer profile</h3>
+                <h3 className="mb-2 text-[13px]">Ideal customer profile</h3>
                 <p className="mb-3 text-[12px] text-muted">
                   Every lead score is measured against this. A field left blank makes its dimension score neutral and
                   say so, rather than guessing.

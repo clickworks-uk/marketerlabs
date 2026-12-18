@@ -55,14 +55,14 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-1.5 rounded-card border border-line bg-raised px-3 py-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-faint">Period</span>
+        <span className="text-[11px] uppercase tracking-[0.14em] text-faint">Period</span>
         {WINDOWS.map((w) => (
           <Link
             key={w.days}
             href={`/clients/profitability?days=${w.days}`}
             aria-current={window === w.days ? "page" : undefined}
             className={`rounded-card px-2 py-1 text-[12px] ${
-              window === w.days ? "bg-accent-soft font-semibold text-accent" : "text-muted hover:bg-inset"
+              window === w.days ? "bg-accent-soft text-accent" : "text-muted hover:bg-inset"
             }`}
           >
             {w.label}
@@ -190,7 +190,7 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
                       ) : (
                         <>
                           <span
-                            className={`tnum text-[13px] font-semibold ${r.margin < 0 ? "text-critical" : "text-positive"}`}
+                            className={`tnum text-[13px] ${r.margin < 0 ? "text-critical" : "text-positive"}`}
                           >
                             {formatMoney(pounds(r.margin), "GBP")}
                           </span>
@@ -216,7 +216,7 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
           )}
           {rows.some((r) => r.costCaveat) ? (
             <div className="mt-3 border-t border-line pt-2">
-              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-faint">
+              <p className="mb-1 text-[11px] uppercase tracking-[0.14em] text-faint">
                 Partly costed at today&rsquo;s rate
               </p>
               <ul className="flex flex-col gap-1">
@@ -232,7 +232,7 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
           ) : null}
           {withheld.length ? (
             <div className="mt-3 border-t border-line pt-2">
-              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-faint">Why margin is withheld</p>
+              <p className="mb-1 text-[11px] uppercase tracking-[0.14em] text-faint">Why margin is withheld</p>
               <ul className="flex flex-col gap-1">
                 {withheld.map((r) => (
                   <li key={r.clientId} className="text-[11.5px] leading-snug text-muted">
@@ -263,7 +263,7 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
                   )}
                   {rate.note ? <span className="text-faint"> · {rate.note}</span> : null}
                 </span>
-                <span className="tnum text-[12.5px] font-semibold">
+                <span className="tnum text-[12.5px]">
                   {formatMoney(pounds(rate.hourlyCost), "GBP")}/hour
                   <span className="text-faint"> from {formatDate(rate.effectiveFrom)}</span>
                 </span>

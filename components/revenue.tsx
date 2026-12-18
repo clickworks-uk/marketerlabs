@@ -58,7 +58,7 @@ export function RateFigure({ rate, className = "" }: { rate: Rate; className?: s
         </>
       ) : (
         <>
-          <span className="tnum text-[13px] font-semibold">{formatPercent(rate.rate, 0)}</span>
+          <span className="tnum text-[13px]">{formatPercent(rate.rate, 0)}</span>
           <SufficiencyBadge sufficiency={rate.sufficiency} sampleSize={rate.denominator} />
         </>
       )}
@@ -110,7 +110,7 @@ export function RankedBars({
             <li key={d.key}>
               <div className="mb-1 flex items-baseline justify-between gap-3">
                 <span className="truncate text-[12.5px] font-medium">{d.label}</span>
-                <span className="tnum shrink-0 text-[12.5px] font-semibold">
+                <span className="tnum shrink-0 text-[12.5px]">
                   {d.display ?? formatNumber(d.value)}
                 </span>
               </div>

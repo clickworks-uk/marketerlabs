@@ -25,7 +25,7 @@ function AxisBar({ axis }: { axis: { axis: string; low: string; high: string; va
   return (
     <li>
       <div className="mb-1 flex items-baseline justify-between gap-2 text-[12px]">
-        <span className="font-semibold">{axis.axis}</span>
+        <span>{axis.axis}</span>
         <span className="text-faint">
           {axis.value > 0.3 ? axis.high : axis.value < -0.3 ? axis.low : "in between"}
         </span>
@@ -102,7 +102,7 @@ export default async function VoicePage() {
 
                 {measurements ? (
                   <div className="mt-4 border-t border-line pt-3">
-                    <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-faint">
+                    <p className="mb-2 text-[11px] uppercase tracking-[0.14em] text-faint">
                       Counted from your writing
                     </p>
                     <dl className="grid gap-x-6 sm:grid-cols-2">
@@ -115,7 +115,7 @@ export default async function VoicePage() {
                     </dl>
                     {measurements.jargonTerms.length > 0 && (
                       <div className="mt-2">
-                        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-caution">
+                        <p className="mb-1 text-[11px] uppercase tracking-[0.14em] text-caution">
                           Stock business phrases found in your own writing
                         </p>
                         <div className="flex flex-wrap gap-1">
@@ -137,7 +137,7 @@ export default async function VoicePage() {
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     {voice.preferredTerms.length > 0 && (
                       <div>
-                        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-faint">Words you use</p>
+                        <p className="mb-1 text-[11px] uppercase tracking-[0.14em] text-faint">Words you use</p>
                         <div className="flex flex-wrap gap-1">
                           {voice.preferredTerms.map((term) => (
                             <Badge key={term} tone="positive">{term}</Badge>
@@ -147,7 +147,7 @@ export default async function VoicePage() {
                     )}
                     {voice.avoidedTerms.length > 0 && (
                       <div>
-                        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-faint">Words to avoid</p>
+                        <p className="mb-1 text-[11px] uppercase tracking-[0.14em] text-faint">Words to avoid</p>
                         <div className="flex flex-wrap gap-1">
                           {voice.avoidedTerms.map((term) => (
                             <Badge key={term} tone="neutral">{term}</Badge>
@@ -170,7 +170,7 @@ export default async function VoicePage() {
                 {brand.samples.map((sample) => (
                   <li key={sample.id} className="rounded-card border border-line bg-sunken p-3">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="text-[12.5px] font-semibold">{sample.label}</span>
+                      <span className="text-[12.5px]">{sample.label}</span>
                       <span className="flex items-center gap-1.5">
                         <Badge tone="neutral">{sample.source}</Badge>
                         {sample.isExemplar ? <Badge tone="positive">exemplar</Badge> : <Badge tone="neutral">not used</Badge>}

@@ -97,7 +97,7 @@ export default async function CompaniesPage({
       <Card padded={false} className="p-4">
         <form className="mb-3 flex flex-wrap items-end gap-2">
           <div className="min-w-[220px] flex-1">
-            <label htmlFor="q" className="mb-1 block text-[12px] font-semibold text-muted">
+            <label htmlFor="q" className="mb-1 block text-[12px] text-muted">
               Search
             </label>
             <input
@@ -109,7 +109,7 @@ export default async function CompaniesPage({
             />
           </div>
           <div>
-            <label htmlFor="fit" className="mb-1 block text-[12px] font-semibold text-muted">
+            <label htmlFor="fit" className="mb-1 block text-[12px] text-muted">
               Qualification
             </label>
             <select id="fit" name="fit" defaultValue={params.fit ?? ""} className={`${inputClass} pr-7`}>

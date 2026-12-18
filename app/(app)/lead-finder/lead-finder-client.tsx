@@ -225,13 +225,13 @@ export function LeadFinder({
               />
               <p className="text-[13px] font-medium">{result.interpretation.summary}</p>
               <p className="mt-1 text-[12.5px] text-muted">
-                <span className="font-semibold text-ink">Ideal customer profile: </span>
+                <span className="text-ink">Ideal customer profile: </span>
                 {result.interpretation.icp}
               </p>
 
               {result.interpretation.assumptions.length > 0 && (
                 <div className="mt-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-faint">Assumed</p>
+                  <p className="text-[11px] uppercase tracking-[0.14em] text-faint">Assumed</p>
                   <ul className="mt-1 flex flex-col gap-1">
                     {result.interpretation.assumptions.map((a) => (
                       <li key={a} className="text-[12.5px] leading-snug text-muted">
@@ -244,7 +244,7 @@ export function LeadFinder({
 
               {result.interpretation.unmapped.length > 0 && (
                 <div className="mt-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-caution">
+                  <p className="text-[11px] uppercase tracking-[0.14em] text-caution">
                     Could not be turned into a filter
                   </p>
                   <ul className="mt-1 flex flex-col gap-1">
@@ -408,7 +408,7 @@ export function LeadFinder({
 
                 <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4">
                   <div className="rounded-card border border-line bg-sunken p-3">
-                    <p className="text-[12px] font-semibold">
+                    <p className="text-[12px]">
                       {toImport === 0
                         ? "Every result is already in your database — nothing to import"
                         : `Importing ${formatNumber(toImport)} record${toImport === 1 ? "" : "s"} would cost ${formatNumber(result.importEstimate.total)} credits`}

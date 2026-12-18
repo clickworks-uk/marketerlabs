@@ -35,7 +35,7 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
   return (
     <main className="mx-auto max-w-[62ch] px-5 py-10 sm:py-16">
       <header className="mb-6">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">{profile.organisationName}</p>
+        <p className="text-[12px] uppercase tracking-[0.08em] text-accent">{profile.organisationName}</p>
         <h1 className="mt-1 font-display text-[26px] leading-tight font-normal tracking-[0.015em]">{profile.name}</h1>
         <p className="mt-1.5 text-[14px] text-muted">
           {profile.durationMinutes} minutes with {profile.hostName ?? profile.organisationName}.

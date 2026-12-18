@@ -126,7 +126,7 @@ export default async function CompliancePage() {
               </Field>
 
               <div className="border-t border-line pt-3">
-                <h3 className="mb-2 text-[13px] font-semibold">Country rules</h3>
+                <h3 className="mb-2 text-[13px]">Country rules</h3>
                 <p className="mb-2 text-[12px] text-muted">
                   Electronic marketing rules differ by jurisdiction. A country set to &ldquo;requires review&rdquo;
                   blocks any campaign permitted to reach it.
@@ -136,7 +136,7 @@ export default async function CompliancePage() {
                     <div key={rule.country} className="rounded-card border border-line bg-sunken p-2.5">
                       <input type="hidden" name="countryCode" value={rule.country} />
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="w-8 font-mono text-[12.5px] font-semibold">{rule.country}</span>
+                        <span className="w-8 font-mono text-[12.5px]">{rule.country}</span>
                         <select name="countryPosture" defaultValue={rule.coldEmailPosture} className={`${selectClass} max-w-[220px]`}>
                           {Object.entries(POSTURE_LABELS).map(([value, label]) => (
                             <option key={value} value={value}>{label}</option>
@@ -277,7 +277,7 @@ export default async function CompliancePage() {
                     <Badge tone={row.reason === "unsubscribed" || row.reason === "complained" ? "critical" : "neutral"}>
                       {humanise(row.reason)}
                     </Badge>
-                    <span className="tnum font-semibold">{formatNumber(row.total)}</span>
+                    <span className="tnum">{formatNumber(row.total)}</span>
                   </li>
                 ))}
               </ul>

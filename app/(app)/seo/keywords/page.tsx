@@ -118,7 +118,7 @@ export default async function KeywordsPage() {
                         not found
                       </span>
                     ) : (
-                      <span className="tnum text-[13px] font-semibold">{k.latestPosition}</span>
+                      <span className="tnum text-[13px]">{k.latestPosition}</span>
                     )}
                   </Td>
                   <Td>

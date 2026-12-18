@@ -121,7 +121,7 @@ export default async function PaidPipelinePage() {
                           —
                         </span>
                       ) : (
-                        <span className="tnum text-[13px] font-semibold">{r.returnRatio.toFixed(1)}×</span>
+                        <span className="tnum text-[13px]">{r.returnRatio.toFixed(1)}×</span>
                       )}
                     </Td>
                   </tr>

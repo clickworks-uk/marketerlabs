@@ -139,7 +139,7 @@ export default async function PiecePage({ params }: { params: Promise<{ id: stri
                 {versions.map((v) => (
                   <li key={v.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
                     <span className="flex items-center gap-2 text-[12.5px]">
-                      <span className="tnum font-semibold">v{v.version}</span>
+                      <span className="tnum">v{v.version}</span>
                       <EngineBadge engine={v.engine} />
                       {v.note ? <span className="text-muted">{v.note}</span> : null}
                     </span>
@@ -177,7 +177,7 @@ export default async function PiecePage({ params }: { params: Promise<{ id: stri
               <div className="mb-3">
                 <div className="mb-1 flex items-baseline justify-between gap-2">
                   <span className="text-[11.5px] text-muted">Sounds like you</span>
-                  <span className="tnum text-[13px] font-semibold">{Math.round(piece.voiceScore)}/100</span>
+                  <span className="tnum text-[13px]">{Math.round(piece.voiceScore)}/100</span>
                 </div>
                 <Meter value={piece.voiceScore} showValue={false} label="voice score" />
               </div>
@@ -188,7 +188,7 @@ export default async function PiecePage({ params }: { params: Promise<{ id: stri
                 {critical.map((f, i) => (
                   <li key={i} className="relative overflow-hidden rounded-card border border-critical/40 bg-critical-soft p-2.5">
                     <Stripe tone="critical" />
-                    <p className="pl-1 text-[12.5px] font-semibold">{f.title}</p>
+                    <p className="pl-1 text-[12.5px]">{f.title}</p>
                     <p className="mt-0.5 pl-1 text-[11.5px] leading-snug text-muted">{f.detail}</p>
                     {f.excerpt ? (
                       <p className="mt-1 pl-1 font-mono text-[11px] leading-snug text-faint">“{f.excerpt}”</p>

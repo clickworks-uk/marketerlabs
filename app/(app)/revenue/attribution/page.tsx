@@ -57,14 +57,14 @@ export default async function AttributionPage({ searchParams }: { searchParams: 
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-1.5 rounded-card border border-line bg-raised px-3 py-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-faint">Deals created</span>
+        <span className="text-[11px] uppercase tracking-[0.14em] text-faint">Deals created</span>
         {WINDOWS.map((w) => (
           <Link
             key={w.days}
             href={w.days ? `/revenue/attribution?days=${w.days}` : "/revenue/attribution"}
             aria-current={days === w.days ? "page" : undefined}
             className={`rounded-card px-2 py-1 text-[12px] ${
-              days === w.days ? "bg-accent-soft font-semibold text-accent" : "text-muted hover:bg-inset"
+              days === w.days ? "bg-accent-soft text-accent" : "text-muted hover:bg-inset"
             }`}
           >
             {w.label}
@@ -145,7 +145,7 @@ export default async function AttributionPage({ searchParams }: { searchParams: 
                         </p>
                       </Td>
                       <Td align="right">
-                        <span className="tnum text-[13px] font-semibold">{formatMoney(r.wonValue, "GBP")}</span>
+                        <span className="tnum text-[13px]">{formatMoney(r.wonValue, "GBP")}</span>
                         <p className="tnum text-[11.5px] text-muted">
                           {formatNumber(r.wonCount)} {r.wonCount === 1 ? "deal" : "deals"}
                         </p>

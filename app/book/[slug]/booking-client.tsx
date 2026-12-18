@@ -159,7 +159,7 @@ export function BookingForm({
         <h2 className="font-display text-[15px] font-normal tracking-[0.015em]">Your details</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-semibold text-muted">Your name</span>
+            <span className="text-[12px] text-muted">Your name</span>
             <input
               name="name"
               required
@@ -167,7 +167,7 @@ export function BookingForm({
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-semibold text-muted">Email</span>
+            <span className="text-[12px] text-muted">Email</span>
             <input
               name="email"
               type="email"
@@ -176,14 +176,14 @@ export function BookingForm({
             />
           </label>
           <label className="flex flex-col gap-1 sm:col-span-2">
-            <span className="text-[12px] font-semibold text-muted">Company (optional)</span>
+            <span className="text-[12px] text-muted">Company (optional)</span>
             <input
               name="companyName"
               className="w-full rounded-card border border-line bg-raised px-2.5 py-1.5 text-[13px] focus:border-accent focus:outline-none"
             />
           </label>
           <label className="flex flex-col gap-1 sm:col-span-2">
-            <span className="text-[12px] font-semibold text-muted">
+            <span className="text-[12px] text-muted">
               Anything useful to know beforehand? (optional)
             </span>
             <textarea

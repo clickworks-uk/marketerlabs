@@ -51,7 +51,7 @@ export default async function BrandReviewPage() {
 
             {brand.profile?.prohibitedClaims?.length ? (
               <div className="mt-3 border-t border-line pt-2">
-                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-faint">Never say</p>
+                <p className="mb-1 text-[11px] uppercase tracking-[0.14em] text-faint">Never say</p>
                 <div className="flex flex-wrap gap-1">
                   {brand.profile.prohibitedClaims.map((term) => (
                     <Badge key={term} tone="critical">{term}</Badge>

@@ -47,11 +47,11 @@ export function RunAgent() {
 
       {transcript?.length ? (
         <div className="mt-3">
-          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-faint">What it did, in order</p>
+          <p className="mb-1.5 text-[11px] uppercase tracking-[0.14em] text-faint">What it did, in order</p>
           <ol className="flex flex-col gap-1.5">
             {transcript.map((entry, index) => (
               <li key={`${entry.step}-${index}`} className="border-l-2 border-line pl-3 text-[12.5px] leading-snug">
-                <span className="font-semibold">{entry.step}</span>
+                <span>{entry.step}</span>
                 <span className="text-muted"> — {entry.detail}</span>
                 <span className="block text-[10.5px] text-faint">{formatDateTime(entry.at)}</span>
               </li>

@@ -96,7 +96,7 @@ export default async function EnrichmentPage() {
                       </div>
                     </Td>
                     <Td align="right" className="tnum">{formatNumber(job.estimatedCredits)}</Td>
-                    <Td align="right" className="tnum font-semibold">
+                    <Td align="right" className="tnum">
                       {formatNumber(job.actualCredits)}
                       {job.actualCredits < job.estimatedCredits ? (
                         <div className="text-[10.5px] font-normal text-positive">

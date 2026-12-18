@@ -89,7 +89,7 @@ export default async function BrandAuditPage() {
                 .filter((group) => group.items.length)
                 .map((group) => (
                   <div key={group.label} className="mb-4 last:mb-0">
-                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-faint">{group.label}</p>
+                    <p className="mb-1.5 text-[11px] uppercase tracking-[0.14em] text-faint">{group.label}</p>
                     <ul className="flex flex-col gap-2">
                       {group.items.map((finding, index) => (
                         <li
@@ -98,7 +98,7 @@ export default async function BrandAuditPage() {
                         >
                           <Stripe tone={group.tone} />
                           <div className="flex flex-wrap items-baseline justify-between gap-2">
-                            <p className="text-[12.5px] font-semibold">{finding.title}</p>
+                            <p className="text-[12.5px]">{finding.title}</p>
                             <Badge tone={group.tone}>{DRIFT_LABELS[finding.kind] ?? humanise(finding.kind)}</Badge>
                           </div>
                           <p className="mt-0.5 text-[12px] leading-snug text-muted">{finding.detail}</p>
@@ -152,7 +152,7 @@ export default async function BrandAuditPage() {
               <p className="text-[12.5px] leading-relaxed">{latest.observedPositioning}</p>
               {latest.observedServices.length > 0 && (
                 <div className="mt-2">
-                  <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-faint">Services named</p>
+                  <p className="mb-1 text-[11px] uppercase tracking-[0.14em] text-faint">Services named</p>
                   <div className="flex flex-wrap gap-1">
                     {latest.observedServices.map((service) => (
                       <Badge key={service} tone="neutral">{service}</Badge>
@@ -162,7 +162,7 @@ export default async function BrandAuditPage() {
               )}
               {brand.profile?.positioning ? (
                 <div className="mt-3 border-t border-line pt-2">
-                  <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-faint">
+                  <p className="mb-1 text-[11px] uppercase tracking-[0.14em] text-faint">
                     What your profile says
                   </p>
                   <p className="text-[12.5px] leading-relaxed text-muted">{brand.profile.positioning}</p>

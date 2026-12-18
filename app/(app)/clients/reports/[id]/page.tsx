@@ -89,7 +89,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
                   <li key={line.label} className="py-2.5">
                     <div className="flex flex-wrap items-baseline justify-between gap-3">
                       <span className="text-[13px] font-medium">{humanise(line.label)}</span>
-                      <span className="tnum flex items-center gap-1.5 text-[14px] font-semibold">
+                      <span className="tnum flex items-center gap-1.5 text-[14px]">
                         {line.value}
                         {line.reliability ? (
                           <Badge tone={RELIABILITY_TONE[line.reliability] ?? "neutral"}>
@@ -124,7 +124,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
                 {report.snapshot.withheld.map((w) => (
                   <li key={w.what} className="relative overflow-hidden rounded-card border border-line bg-sunken p-2.5">
                     <Stripe tone="info" />
-                    <p className="pl-1 text-[12.5px] font-semibold">{w.what}</p>
+                    <p className="pl-1 text-[12.5px]">{w.what}</p>
                     <p className="mt-0.5 max-w-[66ch] pl-1 text-[11.5px] leading-snug text-muted">{w.why}</p>
                   </li>
                 ))}
@@ -167,7 +167,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
               />
               {internal.map((section) => (
                 <div key={section.heading} className="mb-3 last:mb-0">
-                  <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-faint">
+                  <p className="mb-1 text-[11px] uppercase tracking-[0.14em] text-faint">
                     {section.heading}
                   </p>
                   <ul className="flex flex-col divide-y divide-line">
@@ -175,7 +175,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
                       <li key={line.label} className="py-1.5">
                         <div className="flex items-baseline justify-between gap-2">
                           <span className="text-[12.5px]">{humanise(line.label)}</span>
-                          <span className="tnum text-[12.5px] font-semibold">{line.value}</span>
+                          <span className="tnum text-[12.5px]">{line.value}</span>
                         </div>
                         <p className="mt-0.5 text-[11px] leading-snug text-faint">{line.basis}</p>
                       </li>

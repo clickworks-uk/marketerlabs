@@ -58,7 +58,7 @@ export default async function MessagingPage() {
                   return (
                     <li key={pillar.id} className="rounded-card border border-line bg-sunken p-3">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <span className="text-[13px] font-semibold">
+                        <span className="text-[13px]">
                           {pillar.position}. {pillar.name}
                         </span>
                         <span className="flex gap-1">

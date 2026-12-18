@@ -86,7 +86,7 @@ export function SequenceGenerator({
 
       {guardrails ? (
         <div className="mt-3">
-          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-faint">
+          <p className="mb-1.5 text-[11px] uppercase tracking-[0.14em] text-faint">
             Guardrail checks on the generated copy
           </p>
           <ul className="flex flex-wrap gap-1.5">

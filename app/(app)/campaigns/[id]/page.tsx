@@ -211,7 +211,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                   return (
                     <li key={step.id} className="rounded-card border border-line bg-sunken p-3">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <span className="text-[12.5px] font-semibold">
+                        <span className="text-[12.5px]">
                           Step {step.stepNumber}
                           {step.label ? ` — ${step.label}` : ""}
                         </span>
@@ -234,7 +234,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                                 </Badge>
                               </span>
                             </div>
-                            <p className="text-[12px] font-semibold">{variant.subject}</p>
+                            <p className="text-[12px]">{variant.subject}</p>
                             <p className="prose-email mt-1 max-h-[200px] overflow-y-auto text-muted">{variant.body}</p>
                           </div>
                         ))}
@@ -296,7 +296,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                 {advice.advice.map((a) => (
                   <li key={a.title} className="relative overflow-hidden rounded-card border border-line bg-sunken py-2 pl-3.5 pr-3">
                     <Stripe tone={a.severity === "critical" ? "critical" : a.severity === "warning" ? "caution" : "info"} />
-                    <p className="text-[12.5px] font-semibold">{a.title}</p>
+                    <p className="text-[12.5px]">{a.title}</p>
                     <p className="mt-0.5 text-[12px] leading-snug text-muted">{a.detail}</p>
                   </li>
                 ))}
@@ -368,7 +368,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                 </Field>
               </div>
               <fieldset>
-                <legend className="mb-1 text-[12px] font-semibold text-muted">Sending days</legend>
+                <legend className="mb-1 text-[12px] text-muted">Sending days</legend>
                 <div className="flex flex-wrap gap-1">
                   {DAYS.map((day, index) => (
                     <label key={day} className="flex items-center gap-1 rounded-card border border-line px-2 py-1 text-[11.5px]">
@@ -413,14 +413,14 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                 </dl>
                 {skipped.length > 0 && (
                   <div className="mt-3">
-                    <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-caution">
+                    <p className="mb-1 text-[11px] uppercase tracking-[0.14em] text-caution">
                       Skipped, and why
                     </p>
                     <ul className="flex flex-col gap-1">
                       {skipped.map((s) => (
                         <li key={s.skipReason} className="flex items-start justify-between gap-2 text-[12px]">
                           <span className="text-muted">{s.skipReason}</span>
-                          <span className="tnum shrink-0 font-semibold">{formatNumber(s.total)}</span>
+                          <span className="tnum shrink-0">{formatNumber(s.total)}</span>
                         </li>
                       ))}
                     </ul>

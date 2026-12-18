@@ -37,14 +37,14 @@ export default async function EconomicsPage({ searchParams }: { searchParams: Pr
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-1.5 rounded-card border border-line bg-raised px-3 py-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-faint">Period</span>
+        <span className="text-[11px] uppercase tracking-[0.14em] text-faint">Period</span>
         {WINDOWS.map((w) => (
           <Link
             key={w.days}
             href={w.days ? `/revenue/economics?days=${w.days}` : "/revenue/economics"}
             aria-current={days === w.days ? "page" : undefined}
             className={`rounded-card px-2 py-1 text-[12px] ${
-              days === w.days ? "bg-accent-soft font-semibold text-accent" : "text-muted hover:bg-inset"
+              days === w.days ? "bg-accent-soft text-accent" : "text-muted hover:bg-inset"
             }`}
           >
             {w.label}
@@ -91,7 +91,7 @@ export default async function EconomicsPage({ searchParams }: { searchParams: Pr
                     not measurable
                   </span>
                 ) : (
-                  <span className="tnum text-[15px] font-semibold">{formatNumber(Math.round(u.value))}</span>
+                  <span className="tnum text-[15px]">{formatNumber(Math.round(u.value))}</span>
                 )}
               </li>
             ))}

@@ -224,7 +224,7 @@ export default async function VideoProjectPage({ params }: { params: Promise<{ i
                     <li key={r.id} className="relative overflow-hidden rounded-card border border-line bg-sunken p-2.5">
                       <Stripe tone={r.state === "succeeded" ? "positive" : r.state === "failed" ? "critical" : "info"} />
                       <div className="flex flex-wrap items-baseline justify-between gap-2 pl-1">
-                        <span className="text-[12.5px] font-semibold">{r.state}</span>
+                        <span className="text-[12.5px]">{r.state}</span>
                         <span className="text-[11px] text-faint">{formatDateTime(r.startedAt)}</span>
                       </div>
                       {r.state === "succeeded" ? (

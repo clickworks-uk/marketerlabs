@@ -183,7 +183,7 @@ export default async function TasksPage({
                   <li key={t.id} className="flex items-center justify-between gap-2 text-[11.5px]">
                     <span className="min-w-0 truncate">{t.title}</span>
                     {t.dueAt ? (
-                      <span className={`shrink-0 ${isPast(t.dueAt) ? "font-semibold text-critical" : "text-faint"}`}>
+                      <span className={`shrink-0 ${isPast(t.dueAt) ? "text-critical" : "text-faint"}`}>
                         {formatRelative(t.dueAt)}
                       </span>
                     ) : null}
@@ -238,7 +238,7 @@ export default async function TasksPage({
                               </Link>
                             ) : null}
                             {task.dueAt ? (
-                              <span className={`text-[11.5px] ${isOverdue ? "font-semibold text-critical" : "text-faint"}`}>
+                              <span className={`text-[11.5px] ${isOverdue ? "text-critical" : "text-faint"}`}>
                                 {isOverdue ? "Overdue " : "Due "}
                                 {formatRelative(task.dueAt)}
                               </span>

@@ -141,7 +141,7 @@ export default async function ClientsPage() {
                       ) : null}
                     </Td>
                     <Td align="right">
-                      <span className="tnum text-[13px] font-semibold">
+                      <span className="tnum text-[13px]">
                         {row.monthlyValue ? formatMoney(pounds(row.monthlyValue), "GBP") : "—"}
                       </span>
                       <p className="tnum text-[11px] text-faint">
@@ -152,7 +152,7 @@ export default async function ClientsPage() {
                       <span className="tnum text-[13px]">{formatNumber(row.openDeliverables)}</span>
                     </Td>
                     <Td align="right">
-                      <span className={`tnum text-[13px] ${row.overdueDeliverables ? "font-semibold text-caution" : ""}`}>
+                      <span className={`tnum text-[13px] ${row.overdueDeliverables ? "text-caution" : ""}`}>
                         {formatNumber(row.overdueDeliverables)}
                       </span>
                     </Td>

@@ -34,14 +34,14 @@ export default async function SegmentsPage({ searchParams }: { searchParams: Pro
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-1.5 rounded-card border border-line bg-raised px-3 py-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-faint">Group by</span>
+        <span className="text-[11px] uppercase tracking-[0.14em] text-faint">Group by</span>
         {DIMENSIONS.map((d) => (
           <Link
             key={d.key}
             href={`/revenue/segments?by=${d.key}`}
             aria-current={by === d.key ? "page" : undefined}
             className={`rounded-card px-2 py-1 text-[12px] ${
-              by === d.key ? "bg-accent-soft font-semibold text-accent" : "text-muted hover:bg-inset"
+              by === d.key ? "bg-accent-soft text-accent" : "text-muted hover:bg-inset"
             }`}
           >
             {d.label}

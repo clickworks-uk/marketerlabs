@@ -152,7 +152,7 @@ export default async function ListsPage() {
                 {searches.map((search) => (
                   <li key={search.id} className="py-3 first:pt-0 last:pb-0">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="text-[13px] font-semibold">{search.name}</span>
+                      <span className="text-[13px]">{search.name}</span>
                       <span className="flex items-center gap-2">
                         {search.interpretation ? <EngineBadge engine={search.interpretation.engine} /> : null}
                         <span className="tnum text-[11.5px] text-faint">
@@ -192,7 +192,7 @@ export default async function ListsPage() {
               {exclusions.map((list) => (
                 <li key={list.id} className="rounded-card border border-line bg-sunken p-2.5">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[12.5px] font-semibold">{list.name}</span>
+                    <span className="text-[12.5px]">{list.name}</span>
                     <span className="tnum text-[11.5px] text-faint">{formatNumber(list.entries)}</span>
                   </div>
                   <div className="mt-1 flex gap-1">

@@ -143,7 +143,7 @@ export default async function RevenuePage() {
           {target ? (
             <div className="flex flex-col gap-3">
               <div className="flex items-baseline justify-between gap-3">
-                <p className="text-[13px] font-semibold">{target.label}</p>
+                <p className="text-[13px]">{target.label}</p>
                 <p className="text-[11.5px] text-faint">
                   {formatDate(target.periodStart)} – {formatDate(target.periodEnd)}
                 </p>
@@ -151,7 +151,7 @@ export default async function RevenuePage() {
               <div>
                 <div className="mb-1 flex items-baseline justify-between gap-2">
                   <span className="text-[11.5px] text-muted">Won against target</span>
-                  <span className="tnum text-[13px] font-semibold">
+                  <span className="tnum text-[13px]">
                     {formatMoney(target.achieved, target.currency)} of {formatMoney(target.amount, target.currency)}
                   </span>
                 </div>

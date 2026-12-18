@@ -59,7 +59,7 @@ export function Badge({
   return (
     <span
       title={title}
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-[3px] text-[10px] font-semibold uppercase leading-none tracking-[0.08em] whitespace-nowrap ${
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-[3px] text-[10px] uppercase leading-none tracking-[0.08em] whitespace-nowrap ${
         solid ? SOLID_CLASSES[WEIGHT_OF[tone]] : SOFT_CLASSES[WEIGHT_OF[tone]]
       }`}
     >
@@ -95,7 +95,7 @@ export function Avatar({ name, size = 22 }: { name?: string | null; size?: numbe
     <span
       title={name ?? undefined}
       style={{ width: size, height: size }}
-      className="inline-flex shrink-0 items-center justify-center rounded-full bg-[color:var(--ink)] text-[9px] font-bold leading-none text-[color:var(--surface-raised)] ring-2 ring-[color:var(--surface-raised)]"
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-[color:var(--ink)] text-[9px] leading-none text-[color:var(--surface-raised)] ring-2 ring-[color:var(--surface-raised)]"
     >
       {initials}
     </span>
@@ -113,7 +113,7 @@ export function AvatarStack({ names, max = 3 }: { names: (string | null | undefi
         </span>
       ))}
       {extra > 0 ? (
-        <span className="-ml-1.5 inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-inset text-[9px] font-bold text-muted ring-2 ring-[color:var(--surface-raised)]">
+        <span className="-ml-1.5 inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-inset text-[9px] text-muted ring-2 ring-[color:var(--surface-raised)]">
           +{extra}
         </span>
       ) : null}
@@ -314,7 +314,7 @@ export function PageHeader({
  * rather than as a border, because the thing it does cannot be undone.
  */
 const BUTTON_BASE =
-  "inline-flex items-center justify-center gap-1.5 rounded-full border px-3 py-[5px] text-[12.5px] font-semibold transition-colors ease-[var(--ease-soft)] disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex items-center justify-center gap-1.5 rounded-full border px-3 py-[5px] text-[12.5px] transition-colors ease-[var(--ease-soft)] disabled:cursor-not-allowed disabled:opacity-40";
 
 const BUTTON_VARIANTS = {
   primary:
@@ -537,7 +537,7 @@ export function Notice({
       <Stripe tone={tone} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 max-w-[80ch]">
-          <p className="text-[13px] font-semibold">{title}</p>
+          <p className="text-[13px]">{title}</p>
           {children ? <div className="mt-1 text-[12.5px] leading-relaxed text-ink/85">{children}</div> : null}
         </div>
         {action ? <div className="shrink-0">{action}</div> : null}
@@ -559,7 +559,7 @@ export function Field({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={htmlFor} className="text-[12px] font-semibold text-muted">
+      <label htmlFor={htmlFor} className="text-[12px] text-muted">
         {label}
       </label>
       {children}

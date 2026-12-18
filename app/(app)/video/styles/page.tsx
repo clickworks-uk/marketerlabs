@@ -69,7 +69,7 @@ export default async function StylesPage() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-faint">
+                  <p className="mb-2 text-[11px] uppercase tracking-[0.14em] text-faint">
                     What was measured
                   </p>
                   {style.measurements.length ? (
@@ -78,7 +78,7 @@ export default async function StylesPage() {
                         <li key={i} className="py-2">
                           <div className="flex items-baseline justify-between gap-3">
                             <span className="text-[12.5px] font-medium">{m.what}</span>
-                            <span className="tnum text-[12.5px] font-semibold">{m.value}</span>
+                            <span className="tnum text-[12.5px]">{m.value}</span>
                           </div>
                           <p className="mt-0.5 text-[11px] leading-snug text-faint">{m.method}</p>
                         </li>
@@ -90,7 +90,7 @@ export default async function StylesPage() {
                 </div>
 
                 <div>
-                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-faint">
+                  <p className="mb-2 text-[11px] uppercase tracking-[0.14em] text-faint">
                     What a reference cannot give you
                   </p>
                   <ul className="flex flex-col gap-1.5">
@@ -100,7 +100,7 @@ export default async function StylesPage() {
                         className="relative overflow-hidden rounded-card border border-line bg-sunken px-2.5 py-2"
                       >
                         <Stripe tone="info" />
-                        <p className="pl-1 text-[12px] font-semibold">{n.what}</p>
+                        <p className="pl-1 text-[12px]">{n.what}</p>
                         <p className="mt-0.5 pl-1 text-[11px] leading-snug text-muted">{n.why}</p>
                       </li>
                     ))}

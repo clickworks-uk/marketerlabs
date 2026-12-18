@@ -187,7 +187,7 @@ export default async function InfrastructurePage() {
                 {domains.map((domain) => (
                   <li key={domain.id} className="rounded-card border border-line bg-sunken p-3">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="font-mono text-[12.5px] font-semibold">{domain.domain}</span>
+                      <span className="font-mono text-[12.5px]">{domain.domain}</span>
                       <span className="flex gap-1">
                         {domain.isPrimaryBusinessDomain ? (
                           <Badge tone={domain.primaryDomainRiskAcceptedAt ? "caution" : "critical"}>

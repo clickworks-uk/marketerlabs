@@ -47,7 +47,7 @@ export default async function CompetitorsPage() {
                 {brand.competitors.map((competitor) => (
                   <li key={competitor.id} className="rounded-card border border-line bg-sunken p-3">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="text-[13px] font-semibold">{competitor.name}</span>
+                      <span className="text-[13px]">{competitor.name}</span>
                       <span className="flex items-center gap-1.5">
                         <Badge tone={competitor.positioningSource === "observed" ? "info" : "neutral"}>
                           {competitor.positioningSource === "observed" ? "read from their site" : "your view"}
@@ -75,7 +75,7 @@ export default async function CompetitorsPage() {
 
                     <div className="mt-2 grid gap-2 sm:grid-cols-2">
                       <div>
-                        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-positive">
+                        <p className="mb-1 text-[11px] uppercase tracking-[0.14em] text-positive">
                           Where you are stronger
                         </p>
                         {competitor.weAreStrongerOn.length ? (
@@ -89,7 +89,7 @@ export default async function CompetitorsPage() {
                         )}
                       </div>
                       <div>
-                        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-caution">
+                        <p className="mb-1 text-[11px] uppercase tracking-[0.14em] text-caution">
                           Where they are stronger
                         </p>
                         {competitor.theyAreStrongerOn.length ? (

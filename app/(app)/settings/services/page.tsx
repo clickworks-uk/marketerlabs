@@ -59,7 +59,7 @@ export default async function ServicesPage() {
                 {serviceRows.map((service) => (
                   <li key={service.id} className="rounded-card border border-line bg-sunken p-3">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="text-[13px] font-semibold">{service.name}</span>
+                      <span className="text-[13px]">{service.name}</span>
                       <span className="flex gap-1">
                         <Badge tone={service.isActive ? "positive" : "neutral"}>
                           {service.isActive ? "active" : "paused"}

@@ -91,13 +91,13 @@ export default async function ContactsPage({
       <Card>
         <form className="mb-3 flex flex-wrap items-end gap-2">
           <div className="min-w-[220px] flex-1">
-            <label htmlFor="q" className="mb-1 block text-[12px] font-semibold text-muted">
+            <label htmlFor="q" className="mb-1 block text-[12px] text-muted">
               Search
             </label>
             <input id="q" name="q" defaultValue={params.q ?? ""} className={inputClass} placeholder="Name, email or job title" />
           </div>
           <div>
-            <label htmlFor="status" className="mb-1 block text-[12px] font-semibold text-muted">
+            <label htmlFor="status" className="mb-1 block text-[12px] text-muted">
               Email status
             </label>
             <select id="status" name="status" defaultValue={params.status ?? ""} className={`${inputClass} pr-7`}>
@@ -224,20 +224,20 @@ export default async function ContactsPage({
 
       <div className="mt-4">
         <Card>
-          <h2 className="text-[15px] font-semibold">Suppress an address</h2>
+          <h2 className="text-[15px]">Suppress an address</h2>
           <p className="mt-0.5 text-[12.5px] text-muted">
             A suppressed address is blocked from every campaign, permanently. There is no override: the check runs
             immediately before each send.
           </p>
           <form action={suppressAddressAction} className="mt-3 flex flex-wrap items-end gap-2">
             <div className="min-w-[220px] flex-1">
-              <label htmlFor="suppress-email" className="mb-1 block text-[12px] font-semibold text-muted">
+              <label htmlFor="suppress-email" className="mb-1 block text-[12px] text-muted">
                 Email address
               </label>
               <input id="suppress-email" name="email" type="email" required className={inputClass} placeholder="someone@example.com" />
             </div>
             <div>
-              <label htmlFor="suppress-reason" className="mb-1 block text-[12px] font-semibold text-muted">
+              <label htmlFor="suppress-reason" className="mb-1 block text-[12px] text-muted">
                 Reason
               </label>
               <select id="suppress-reason" name="reason" className={`${inputClass} pr-7`}>

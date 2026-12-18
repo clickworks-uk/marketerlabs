@@ -52,7 +52,7 @@ export function EnrichmentUpload({ lists, canPurchase }: { lists: { id: string; 
           </Field>
 
           <fieldset>
-            <legend className="mb-1.5 text-[12px] font-semibold text-muted">What should be filled in?</legend>
+            <legend className="mb-1.5 text-[12px] text-muted">What should be filled in?</legend>
             <div className="flex flex-wrap gap-1.5">
               {WANTED_FIELDS.map((field) => (
                 <label
@@ -94,7 +94,7 @@ export function EnrichmentUpload({ lists, canPurchase }: { lists: { id: string; 
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-faint">Columns understood</p>
+              <p className="mb-1.5 text-[11px] uppercase tracking-[0.14em] text-faint">Columns understood</p>
               {Object.keys(data.mapping.mapped).length ? (
                 <ul className="flex flex-col gap-1">
                   {Object.entries(data.mapping.mapped).map(([field, header]) => (
@@ -113,7 +113,7 @@ export function EnrichmentUpload({ lists, canPurchase }: { lists: { id: string; 
               )}
             </div>
             <div>
-              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-faint">Columns ignored</p>
+              <p className="mb-1.5 text-[11px] uppercase tracking-[0.14em] text-faint">Columns ignored</p>
               {data.mapping.unmapped.length ? (
                 <div className="flex flex-wrap gap-1">
                   {data.mapping.unmapped.map((h) => (
@@ -127,7 +127,7 @@ export function EnrichmentUpload({ lists, canPurchase }: { lists: { id: string; 
               )}
               {data.problems.length > 0 && (
                 <div className="mt-2">
-                  <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-caution">Rows with problems</p>
+                  <p className="mb-1 text-[11px] uppercase tracking-[0.14em] text-caution">Rows with problems</p>
                   <ul className="flex flex-col gap-0.5">
                     {data.problems.slice(0, 5).map((p) => (
                       <li key={p.line} className="text-[11.5px] text-muted">
@@ -176,7 +176,7 @@ export function EnrichmentUpload({ lists, canPurchase }: { lists: { id: string; 
           )}
 
           <div className="mt-4 rounded-card border border-line bg-sunken p-3">
-            <p className="text-[12.5px] font-semibold">
+            <p className="text-[12.5px]">
               Estimated cost: <span className="tnum">{formatNumber(data.estimate.total)}</span> credits
             </p>
             {data.estimate.lines.length ? (
@@ -198,7 +198,7 @@ export function EnrichmentUpload({ lists, canPurchase }: { lists: { id: string; 
               &quot;not found&quot; or that fail cost nothing, and the unused reservation is released when the job ends.
             </p>
             {!data.estimate.sufficient ? (
-              <p className="mt-1 text-[12px] font-semibold text-critical">
+              <p className="mt-1 text-[12px] text-critical">
                 Not enough credits — you are {formatNumber(data.estimate.shortfall)} short.
               </p>
             ) : null}

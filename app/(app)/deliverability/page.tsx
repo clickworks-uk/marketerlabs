@@ -123,7 +123,7 @@ export default async function DeliverabilityPage() {
                 {domains.map((domain) => (
                   <li key={domain.id}>
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-[13px] font-semibold">{domain.domain}</span>
+                      <span className="font-mono text-[13px]">{domain.domain}</span>
                       <span className="flex flex-wrap items-center gap-1.5">
                         <Badge tone={domain.spfStatus === "pass" ? "positive" : domain.spfStatus === "unchecked" ? "neutral" : "critical"}>
                           SPF {humanise(domain.spfStatus)}
@@ -152,7 +152,7 @@ export default async function DeliverabilityPage() {
                           >
                             <Stripe tone={rec.severity === "critical" ? "critical" : rec.severity === "warning" ? "caution" : "info"} />
                             <div className="flex flex-wrap items-baseline justify-between gap-2">
-                              <span className="text-[12px] font-semibold">{rec.check}</span>
+                              <span className="text-[12px]">{rec.check}</span>
                               <Badge tone={rec.severity === "critical" ? "critical" : rec.severity === "warning" ? "caution" : "info"}>
                                 {rec.severity}
                               </Badge>
@@ -287,18 +287,18 @@ export default async function DeliverabilityPage() {
             <CardHeader title="Reading these numbers" />
             <dl className="flex flex-col gap-2 text-[12px] leading-snug">
               <div>
-                <dt className="font-semibold">Bounce rate above 3%</dt>
+                <dt className="text-[12.5px]">Bounce rate above 3%</dt>
                 <dd className="text-muted">Your list needs verifying. Above 5% the engine halts the mailbox.</dd>
               </div>
               <div>
-                <dt className="font-semibold">Complaint rate above 0.3%</dt>
+                <dt className="text-[12.5px]">Complaint rate above 0.3%</dt>
                 <dd className="text-muted">
                   Sending is halted automatically. This is the level at which mailbox providers begin filtering a
                   sender outright, and it is very hard to recover from.
                 </dd>
               </div>
               <div>
-                <dt className="font-semibold">DMARC at p=none</dt>
+                <dt className="text-[12.5px]">DMARC at p=none</dt>
                 <dd className="text-muted">
                   You are monitoring but asking receivers to do nothing about failures. Move to quarantine, then
                   reject, once SPF and DKIM pass consistently.

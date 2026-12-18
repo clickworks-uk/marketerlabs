@@ -197,7 +197,7 @@ export default async function SeoSitePage({ params }: { params: Promise<{ id: st
                           </Badge>
                         ) : (
                           <span
-                            className={`tnum text-[13px] ${page.status && page.status >= 400 ? "font-semibold text-critical" : ""}`}
+                            className={`tnum text-[13px] ${page.status && page.status >= 400 ? "text-critical" : ""}`}
                           >
                             {page.status}
                           </span>
@@ -248,7 +248,7 @@ export default async function SeoSitePage({ params }: { params: Promise<{ id: st
           />
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-faint">
+              <p className="mb-1.5 text-[11px] uppercase tracking-[0.14em] text-faint">
                 Terms with no page chosen · {formatNumber(cover.termsWithoutATarget.length)}
               </p>
               {cover.termsWithoutATarget.length ? (
@@ -264,7 +264,7 @@ export default async function SeoSitePage({ params }: { params: Promise<{ id: st
               )}
             </div>
             <div>
-              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-faint">
+              <p className="mb-1.5 text-[11px] uppercase tracking-[0.14em] text-faint">
                 Pages no tracked term points at · {formatNumber(cover.pagesWithoutATerm.length)}
               </p>
               {cover.pagesWithoutATerm.length ? (

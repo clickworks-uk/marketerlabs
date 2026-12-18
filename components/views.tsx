@@ -269,7 +269,7 @@ export function BoardCard({
         <p className="font-display mb-1.5 text-[9.5px] uppercase tracking-[0.14em] text-faint">
           {priorityLabel ?? PRIORITY_LABEL[priority]}
         </p>
-        <p className="text-[13px] font-semibold leading-snug">{title}</p>
+        <p className="text-[13px] leading-snug">{title}</p>
         {meta ? <div className="mt-1 text-[11.5px] leading-snug text-muted">{meta}</div> : null}
         {(owners?.length || progress !== undefined || footer) && (
           <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-line pt-2">

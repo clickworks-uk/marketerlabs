@@ -44,7 +44,7 @@ export function DsarForm({ canErase }: { canErase: boolean }) {
 
       {exported ? (
         <details className="mt-3" open>
-          <summary className="cursor-pointer text-[12px] font-semibold">Everything held about this person</summary>
+          <summary className="cursor-pointer text-[12px]">Everything held about this person</summary>
           <pre className="mt-2 max-h-[320px] overflow-auto rounded-card border border-line bg-sunken p-3 font-mono text-[11px] leading-relaxed">
             {JSON.stringify(exported, null, 2)}
           </pre>

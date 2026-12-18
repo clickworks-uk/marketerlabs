@@ -145,7 +145,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
               ) : null}
 
               <div className="mt-4">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-faint">
+                <p className="mb-2 text-[11px] uppercase tracking-[0.14em] text-faint">
                   How the score was built
                 </p>
                 <ul className="flex flex-col gap-2.5">
@@ -156,7 +156,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
                           {c.dimension}{" "}
                           <span className="font-normal text-faint">(weight {c.weight})</span>
                         </span>
-                        <span className="tnum text-[12px] font-semibold">{c.value}/100</span>
+                        <span className="tnum text-[12px]">{c.value}/100</span>
                       </div>
                       <Meter value={c.value} showValue={false} label={c.dimension} />
                       <p className="mt-1 text-[11.5px] leading-snug text-muted">{c.reason}</p>
@@ -174,7 +174,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
 
               {score.hypotheses.length > 0 && (
                 <div className="mt-4 rounded-card border border-dashed border-line-strong bg-sunken p-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-faint">
+                  <p className="text-[11px] uppercase tracking-[0.14em] text-faint">
                     Unverified — worth checking, not facts
                   </p>
                   <ul className="mt-1.5 flex list-disc flex-col gap-1 pl-4">
@@ -236,7 +236,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
 
                 {observations.length > 0 && (
                   <div className="mt-4">
-                    <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-faint">
+                    <p className="mb-2 text-[11px] uppercase tracking-[0.14em] text-faint">
                       Observed — each one measured on a page we fetched
                     </p>
                     <ul className="flex flex-col gap-2">
@@ -246,7 +246,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
                             tone={f.severity === "high" ? "critical" : f.severity === "medium" ? "caution" : "neutral"}
                           />
                           <div className="flex flex-wrap items-baseline justify-between gap-2">
-                            <span className="text-[12.5px] font-semibold">{f.title}</span>
+                            <span className="text-[12.5px]">{f.title}</span>
                             <span className="flex gap-1">
                               <Badge tone="neutral">{f.category}</Badge>
                               <Badge
@@ -275,7 +275,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
 
                 {hypotheses.length > 0 && (
                   <div className="mt-4 rounded-card border border-dashed border-line-strong bg-sunken p-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-faint">
+                    <p className="text-[11px] uppercase tracking-[0.14em] text-faint">
                       AI hypotheses — unverified, never say these to the prospect as fact
                     </p>
                     <ul className="mt-1.5 flex flex-col gap-1.5">
@@ -390,7 +390,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
 
             {company.technologies.length > 0 && (
               <div className="mt-3">
-                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-faint">Technologies</p>
+                <p className="mb-1 text-[11px] uppercase tracking-[0.14em] text-faint">Technologies</p>
                 <div className="flex flex-wrap gap-1">
                   {company.technologies.map((t) => (
                     <Badge key={t} tone="neutral">
@@ -403,7 +403,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
 
             {company.growthSignals.length > 0 && (
               <div className="mt-3">
-                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-faint">Growth signals</p>
+                <p className="mb-1 text-[11px] uppercase tracking-[0.14em] text-faint">Growth signals</p>
                 <ul className="flex flex-col gap-1">
                   {company.growthSignals.map((g) => (
                     <li key={`${g.type}-${g.observedAt}`} className="text-[12px] leading-snug">

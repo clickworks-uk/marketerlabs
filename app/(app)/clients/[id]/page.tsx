@@ -218,7 +218,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             )}
 
             <div className="mt-4 border-t border-line pt-4">
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-faint">Add a deliverable</p>
+              <p className="mb-2 text-[11px] uppercase tracking-[0.14em] text-faint">Add a deliverable</p>
               <form action={saveDeliverableAction} className="grid gap-3 sm:grid-cols-2">
                 <input type="hidden" name="clientId" value={id} />
                 <Field label="What">
@@ -277,7 +277,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 {detail.recentTime.map(({ entry, who }) => (
                   <li key={entry.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
                     <span className="text-[12.5px]">
-                      <span className="tnum font-semibold">{hoursOf(entry.minutes)}h</span>{" "}
+                      <span className="tnum">{hoursOf(entry.minutes)}h</span>{" "}
                       {entry.description ?? "No description"}
                       {!entry.isBillable ? <Badge tone="neutral">non-billable</Badge> : null}
                     </span>
@@ -310,7 +310,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                   <li key={r.id} className="py-2">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="text-[12.5px] font-medium">{r.name}</span>
-                      <span className="tnum text-[12.5px] font-semibold">
+                      <span className="tnum text-[12.5px]">
                         {formatMoney(pounds(r.amount), r.currency)}
                         <span className="text-faint"> / {humanise(r.billingPeriod).toLowerCase()}</span>
                       </span>

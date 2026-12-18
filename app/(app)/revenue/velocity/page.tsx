@@ -136,7 +136,7 @@ export default async function VelocityPage() {
 
           {unmeasured.length ? (
             <div className="mt-4 border-t border-line pt-3">
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-faint">Not yet measurable</p>
+              <p className="mb-2 text-[11px] uppercase tracking-[0.14em] text-faint">Not yet measurable</p>
               <ul className="flex flex-wrap gap-1.5">
                 {unmeasured.map((s) => (
                   <li key={s.stage}>
@@ -183,7 +183,7 @@ export default async function VelocityPage() {
                             <p className="text-[11px] text-faint">since {formatDate(d.stageChangedAt)}</p>
                           </Td>
                           <Td align="right">
-                            <span className={`tnum text-[13px] font-semibold ${beyondMedian ? "text-caution" : ""}`}>
+                            <span className={`tnum text-[13px] ${beyondMedian ? "text-caution" : ""}`}>
                               {formatNumber(days)}
                             </span>
                             {beyondMedian ? (
