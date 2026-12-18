@@ -45,7 +45,7 @@ export default async function CreditsPage() {
     <>
       <PageHeader
         eyebrow="Settings"
-        title="Credits & Usage"
+        title="Credits and Usage"
         description="What you have, what things cost, and exactly what each charge was for."
       />
 

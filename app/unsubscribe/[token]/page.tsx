@@ -16,7 +16,7 @@ export default async function UnsubscribePage({ params }: { params: Promise<{ to
   return (
     <main className="mx-auto flex min-h-full max-w-[56ch] flex-col justify-center px-5 py-16">
       <div className="rounded-panel border border-line bg-raised p-6 shadow-[var(--shadow-card)]">
-        <h1 className="font-display text-[22px] font-semibold">
+        <h1 className="font-display text-[22px] font-normal tracking-[0.015em]">
           {result.ok ? "You have been removed" : "That link did not work"}
         </h1>
         <p className="mt-2 text-[14px] leading-relaxed text-muted">{result.message}</p>

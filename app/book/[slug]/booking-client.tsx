@@ -62,7 +62,7 @@ export function BookingForm({
     const booked = state.data as { startsAt: string; durationMinutes: number } | undefined;
     return (
       <div className="rounded-panel border border-positive/40 bg-positive-soft p-6">
-        <h2 className="font-display text-[19px] font-semibold">You are booked in</h2>
+        <h2 className="font-display text-[19px] font-normal tracking-[0.015em]">You are booked in</h2>
         {booked ? (
           <p className="mt-2 text-[14px] leading-relaxed">
             {new Intl.DateTimeFormat("en-GB", {
@@ -89,7 +89,7 @@ export function BookingForm({
   if (!days.length) {
     return (
       <div className="rounded-panel border border-line bg-raised p-6">
-        <h2 className="font-display text-[17px] font-semibold">No times are free at the moment</h2>
+        <h2 className="font-display text-[17px] font-normal tracking-[0.015em]">No times are free at the moment</h2>
         <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
           There is nothing available in the next two weeks. Reply to the email you received and{" "}
           {hostName ?? "the sender"} will find a time with you directly.
@@ -106,7 +106,7 @@ export function BookingForm({
       <input type="hidden" name="start" value={selected ?? ""} />
 
       <section>
-        <h2 className="mb-2 font-display text-[15px] font-semibold">Pick a day</h2>
+        <h2 className="mb-2 font-display text-[15px] font-normal tracking-[0.015em]">Pick a day</h2>
         <div className="flex flex-wrap gap-1.5">
           {days.map((d, index) => (
             <button
@@ -130,7 +130,7 @@ export function BookingForm({
       </section>
 
       <section>
-        <h2 className="mb-1 font-display text-[15px] font-semibold">Pick a time</h2>
+        <h2 className="mb-1 font-display text-[15px] font-normal tracking-[0.015em]">Pick a time</h2>
         <p className="mb-2 text-[12px] text-muted">
           {durationMinutes} minutes.{" "}
           {showBothZones ? `Times shown in ${timezone} first, then your time (${visitorZone}).` : `Times shown in ${timezone}.`}
@@ -156,7 +156,7 @@ export function BookingForm({
       </section>
 
       <section className="flex flex-col gap-3 border-t border-line pt-4">
-        <h2 className="font-display text-[15px] font-semibold">Your details</h2>
+        <h2 className="font-display text-[15px] font-normal tracking-[0.015em]">Your details</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
             <span className="text-[12px] font-semibold text-muted">Your name</span>

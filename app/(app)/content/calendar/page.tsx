@@ -43,21 +43,21 @@ export default async function CalendarPage() {
       <div className="mb-4 grid gap-3 sm:grid-cols-4">
         <div className="rounded-card border border-line bg-raised p-3">
           <p className="text-[11px] font-medium uppercase tracking-wide text-faint">Scheduled</p>
-          <p className="tnum mt-1 font-display text-[22px] leading-none font-semibold">{formatNumber(scheduled.length)}</p>
+          <p className="tnum mt-1 text-[22px] leading-none font-semibold">{formatNumber(scheduled.length)}</p>
         </div>
         <div className="rounded-card border border-line bg-raised p-3">
           <p className="text-[11px] font-medium uppercase tracking-wide text-faint">Past its date</p>
-          <p className={`tnum mt-1 font-display text-[22px] leading-none font-semibold ${overdue.length ? "text-caution" : ""}`}>
+          <p className={`tnum mt-1 text-[22px] leading-none font-semibold ${overdue.length ? "text-caution" : ""}`}>
             {formatNumber(overdue.length)}
           </p>
         </div>
         <div className="rounded-card border border-line bg-raised p-3">
           <p className="text-[11px] font-medium uppercase tracking-wide text-faint">No date</p>
-          <p className="tnum mt-1 font-display text-[22px] leading-none font-semibold">{formatNumber(unscheduled.length)}</p>
+          <p className="tnum mt-1 text-[22px] leading-none font-semibold">{formatNumber(unscheduled.length)}</p>
         </div>
         <div className="rounded-card border border-line bg-raised p-3">
           <p className="text-[11px] font-medium uppercase tracking-wide text-faint">Published</p>
-          <p className="tnum mt-1 font-display text-[22px] leading-none font-semibold text-positive">
+          <p className="tnum mt-1 text-[22px] leading-none font-semibold text-positive">
             {formatNumber(published.length)}
           </p>
         </div>

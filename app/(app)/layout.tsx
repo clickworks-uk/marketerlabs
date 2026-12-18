@@ -16,7 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!session) {
     return (
       <main className="mx-auto max-w-[70ch] px-4 py-16">
-        <h1 className="font-display text-[26px] font-semibold">Marketer Labs is not set up yet</h1>
+        <h1 className="font-display text-[26px] font-normal tracking-[0.015em]">Marketer Labs is not set up yet</h1>
         <p className="mt-3 text-[14px] leading-relaxed text-muted">
           No organisation exists in the database. Create one and seed a working configuration with:
         </p>

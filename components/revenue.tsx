@@ -118,9 +118,9 @@ export function RankedBars({
                 The track is the surface, not a pale fill: a second filled
                 rectangle behind every bar reads as a second data value.
               */}
-              <div className="h-2 w-full rounded-[4px] bg-inset" title={d.hint}>
+              <div className="h-2 w-full rounded-full bg-inset" title={d.hint}>
                 <div
-                  className={`h-full rounded-[4px] ${
+                  className={`h-full rounded-full ${
                     d.indeterminate ? "border border-dashed border-line-strong bg-transparent" : "bg-[color:var(--seq-3)]"
                   }`}
                   style={{ width: `${d.indeterminate ? 100 : pct}%` }}
@@ -164,7 +164,7 @@ export function MagnitudeChip({
     <span className="inline-flex items-center gap-1.5" title={title}>
       <span
         aria-hidden
-        className="h-2.5 w-2.5 shrink-0 rounded-[3px] ring-2 ring-[color:var(--surface-raised)]"
+        className="h-2.5 w-2.5 shrink-0 rounded-chip ring-2 ring-[color:var(--surface-raised)]"
         style={{ background: step }}
       />
       <span className="tnum text-[13px]">{children}</span>

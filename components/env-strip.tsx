@@ -24,7 +24,7 @@ export function EnvStrip({ facts }: { facts: EnvFact[] }) {
   if (!facts.length) return null;
 
   return (
-    <details className="group mb-3 rounded-[8px] border border-line bg-raised">
+    <details className="group mb-3 rounded-card border border-line bg-raised">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-2.5 py-1.5 [&::-webkit-details-marker]:hidden">
         <svg
           viewBox="0 0 16 16"
@@ -35,7 +35,7 @@ export function EnvStrip({ facts }: { facts: EnvFact[] }) {
         >
           <path d="M6 3.5 10.5 8 6 12.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-faint">This installation</span>
+        <span className="font-display text-[9.5px] uppercase tracking-[0.14em] text-faint">This installation</span>
         <span className="flex flex-wrap items-center gap-1.5">
           {facts.map((f) => (
             <Badge key={f.label} tone={f.tone} title={f.title}>
@@ -52,7 +52,7 @@ export function EnvStrip({ facts }: { facts: EnvFact[] }) {
               <Badge tone={f.tone}>{f.label}</Badge>
             </span>
             <span className="min-w-0">
-              <span className="block text-[12.5px] font-semibold">{f.title}</span>
+              <span className="font-display block text-[12.5px] tracking-[0.015em]">{f.title}</span>
               <span className="mt-0.5 block max-w-[86ch] text-[12px] leading-relaxed text-muted">{f.detail}</span>
             </span>
           </li>

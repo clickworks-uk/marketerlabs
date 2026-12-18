@@ -7,48 +7,60 @@ import Link from "next/link";
 export type Tone = "neutral" | "accent" | "positive" | "caution" | "critical" | "info";
 
 /**
- * Solid status pills, as ClickUp draws them.
+ * Three weights, not six hues.
  *
- * Every fill was measured against its own text colour: at least 4.5:1 in both
- * themes. Dark mode inverts to a bright fill with dark ink, because lightening
- * a fill so it reads on a dark panel makes white text worse, not better.
+ * With colour gone, a tone cannot identify a condition any more, so it stops
+ * trying to. What a pill means is carried by the word inside it — "Rules",
+ * "not measured", "Awaiting approval" — and the weight only says how loudly to
+ * say it. That is why "positive" and "neutral" now look the same: in a product
+ * whose job is flagging what you cannot rely on, good news is not an alarm.
+ *
+ * quiet  — ordinary metadata and anything reassuring
+ * strong — a black fill, for what the user should not scroll past
+ * danger — the one colour in the product, for destructive acts and data loss
  */
-const PILL_CLASSES: Record<Tone, string> = {
-  neutral: "bg-[color:var(--pill-neutral)] text-[color:var(--pill-ink)]",
-  accent: "bg-[color:var(--pill-accent)] text-[color:var(--pill-ink)]",
-  positive: "bg-[color:var(--pill-positive)] text-[color:var(--pill-ink)]",
-  caution: "bg-[color:var(--pill-caution)] text-[color:var(--pill-ink)]",
-  critical: "bg-[color:var(--pill-critical)] text-[color:var(--pill-ink)]",
-  info: "bg-[color:var(--pill-info)] text-[color:var(--pill-ink)]",
+type Weight = "quiet" | "strong" | "danger";
+
+const WEIGHT_OF: Record<Tone, Weight> = {
+  neutral: "quiet",
+  info: "quiet",
+  positive: "quiet",
+  accent: "strong",
+  caution: "strong",
+  critical: "danger",
 };
 
-/** A quieter treatment, for metadata that is not a status. */
-const SOFT_CLASSES: Record<Tone, string> = {
-  neutral: "bg-inset text-muted",
-  accent: "bg-accent-soft text-accent",
-  positive: "bg-positive-soft text-positive",
-  caution: "bg-caution-soft text-caution",
-  critical: "bg-critical-soft text-critical",
-  info: "bg-info-soft text-info",
+/** Filled. Used where a label has to interrupt. */
+const SOLID_CLASSES: Record<Weight, string> = {
+  quiet: "bg-[color:var(--tone-quiet-bg)] text-[color:var(--tone-quiet-fg)]",
+  strong: "bg-[color:var(--tone-strong-bg)] text-[color:var(--tone-strong-fg)]",
+  danger: "bg-[color:var(--tone-danger-solid-bg)] text-[color:var(--tone-danger-solid-fg)]",
+};
+
+/** The default: tinted, so a screen with forty of them stays readable. */
+const SOFT_CLASSES: Record<Weight, string> = {
+  quiet: "bg-[color:var(--tone-quiet-bg)] text-[color:var(--tone-quiet-fg)]",
+  strong: "border border-[color:var(--ink)] text-ink",
+  danger: "bg-[color:var(--tone-danger-bg)] text-[color:var(--tone-danger-fg)]",
 };
 
 export function Badge({
   children,
   tone = "neutral",
   title,
-  soft = false,
+  solid = false,
 }: {
   children: ReactNode;
   tone?: Tone;
   title?: string;
-  /** Tinted rather than solid, where a filled pill would shout. */
-  soft?: boolean;
+  /** Filled rather than tinted, where a label has to interrupt. */
+  solid?: boolean;
 }) {
   return (
     <span
       title={title}
-      className={`inline-flex items-center gap-1 rounded-[4px] px-1.5 py-[3px] text-[10px] font-semibold uppercase leading-none tracking-[0.04em] whitespace-nowrap ${
-        soft ? SOFT_CLASSES[tone] : PILL_CLASSES[tone]
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-[3px] text-[10px] font-semibold uppercase leading-none tracking-[0.08em] whitespace-nowrap ${
+        solid ? SOLID_CLASSES[WEIGHT_OF[tone]] : SOFT_CLASSES[WEIGHT_OF[tone]]
       }`}
     >
       {children}
@@ -59,14 +71,11 @@ export function Badge({
 /** A small round swatch, for a space or a list in the sidebar. */
 export function Dot({ tone = "accent", className = "" }: { tone?: Tone; className?: string }) {
   const fill = {
-    neutral: "bg-[color:var(--pill-neutral)]",
-    accent: "bg-[color:var(--pill-accent)]",
-    positive: "bg-[color:var(--pill-positive)]",
-    caution: "bg-[color:var(--pill-caution)]",
-    critical: "bg-[color:var(--pill-critical)]",
-    info: "bg-[color:var(--pill-info)]",
-  }[tone];
-  return <span aria-hidden className={`inline-block h-2 w-2 shrink-0 rounded-[3px] ${fill} ${className}`} />;
+    quiet: "bg-[color:var(--mark-quiet)]",
+    strong: "bg-[color:var(--mark-strong)]",
+    danger: "bg-[color:var(--mark-danger)]",
+  }[WEIGHT_OF[tone]];
+  return <span aria-hidden className={`inline-block h-2 w-2 shrink-0 rounded-full ${fill} ${className}`} />;
 }
 
 /** Initials in a circle. Used where a row has an owner. */
@@ -77,16 +86,16 @@ export function Avatar({ name, size = 22 }: { name?: string | null; size?: numbe
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase())
     .join("") || "?";
-  /* Hue from the name, so the same person is the same colour everywhere. */
-  const hues = ["--pill-accent", "--pill-info", "--pill-positive", "--pill-caution", "--pill-critical", "--pill-neutral"];
-  let hash = 0;
-  for (const ch of name ?? "") hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  const token = hues[hash % hues.length];
+  /*
+   * The old version hashed the name to one of six hues so a person was the
+   * same colour everywhere. There is no palette to hash into now, so identity
+   * comes from the initials alone and every avatar is ink on paper.
+   */
   return (
     <span
       title={name ?? undefined}
-      style={{ width: size, height: size, background: `var(${token})`, color: "var(--pill-ink)" }}
-      className="inline-flex shrink-0 items-center justify-center rounded-full text-[9px] font-bold leading-none ring-2 ring-[color:var(--surface-raised)]"
+      style={{ width: size, height: size }}
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-[color:var(--ink)] text-[9px] font-bold leading-none text-[color:var(--surface-raised)] ring-2 ring-[color:var(--surface-raised)]"
     >
       {initials}
     </span>
@@ -136,13 +145,10 @@ export function Donut({
   const r = (size - stroke) / 2;
   const circumference = 2 * Math.PI * r;
   const token = {
-    neutral: "--pill-neutral",
-    accent: "--pill-accent",
-    positive: "--pill-positive",
-    caution: "--pill-caution",
-    critical: "--pill-critical",
-    info: "--pill-info",
-  }[tone];
+    quiet: "--mark-quiet",
+    strong: "--mark-strong",
+    danger: "--mark-danger",
+  }[WEIGHT_OF[tone]];
 
   return (
     <span
@@ -173,13 +179,10 @@ export function Donut({
 /** A left severity stripe, so a row's state is visible without reading it. */
 export function Stripe({ tone }: { tone: Tone }) {
   const colour = {
-    neutral: "bg-line-strong",
-    accent: "bg-accent",
-    positive: "bg-positive",
-    caution: "bg-caution",
-    critical: "bg-critical",
-    info: "bg-info",
-  }[tone];
+    quiet: "bg-[color:var(--mark-quiet)]",
+    strong: "bg-[color:var(--mark-strong)]",
+    danger: "bg-[color:var(--mark-danger)]",
+  }[WEIGHT_OF[tone]];
   return <span className={`absolute left-0 top-0 h-full w-[3px] ${colour}`} aria-hidden="true" />;
 }
 
@@ -194,7 +197,7 @@ export function Card({
 }) {
   return (
     <section
-      className={`rounded-panel border border-line bg-raised shadow-[var(--shadow-card)] ${padded ? "p-3.5" : ""} ${className}`}
+      className={`rounded-panel border border-line bg-raised shadow-[var(--shadow-card)] ${padded ? "p-4" : ""} ${className}`}
     >
       {children}
     </section>
@@ -213,8 +216,10 @@ export function CardHeader({
   return (
     <header className="mb-3 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h2 className="text-[15px] font-semibold">{title}</h2>
-        {description ? <p className="mt-0.5 text-[12.5px] text-muted">{description}</p> : null}
+        <h2 className="font-display text-[15px] leading-tight font-normal tracking-[0.015em]">{title}</h2>
+        {description ? (
+          <p className="mt-1 max-w-[76ch] text-[12.5px] leading-relaxed text-muted">{description}</p>
+        ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </header>
@@ -245,13 +250,14 @@ export function Stat({
   }[tone];
   return (
     <div
-      className="relative overflow-hidden rounded-card border border-line bg-raised px-3 py-2.5 transition-colors hover:border-line-strong"
+      className="relative overflow-hidden rounded-card border border-line bg-raised px-3.5 py-3 transition-colors hover:border-line-strong"
       title={hint}
     >
       {tone !== "neutral" ? <Stripe tone={tone} /> : null}
-      <p className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-faint">{label}</p>
-      <p className={`tnum mt-1.5 font-display text-[23px] leading-none font-bold ${valueTone}`}>{value}</p>
-      {sub ? <p className="mt-1.5 text-[11.5px] leading-snug text-muted">{sub}</p> : null}
+      <p className="font-display text-[10px] leading-none font-normal tracking-[0.14em] text-faint uppercase">{label}</p>
+      {/* The figure stays in the text face: Retroica has no £ or % glyph. */}
+      <p className={`tnum mt-2.5 text-[25px] leading-none font-semibold tracking-[-0.02em] ${valueTone}`}>{value}</p>
+      {sub ? <p className="mt-2 text-[11.5px] leading-snug text-muted">{sub}</p> : null}
     </div>
   );
 }
@@ -268,29 +274,41 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="mb-4 border-b border-line pb-3">
+    <header className="mb-5 border-b border-line pb-4">
       {eyebrow ? (
-        <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-faint">{eyebrow}</p>
+        <p className="font-display mb-2.5 flex items-center gap-2 text-[10px] leading-none font-normal tracking-[0.16em] text-faint uppercase">
+          {eyebrow}
+        </p>
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-[21px] leading-tight font-bold">{title}</h1>
-        {actions ? <div className="flex shrink-0 flex-wrap items-center gap-1.5">{actions}</div> : null}
+        <h1 className="font-display text-[25px] leading-[1.2] font-normal tracking-[0.015em]">{title}</h1>
+        {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
       {description ? (
-        <p className="mt-1.5 max-w-[80ch] text-[12.5px] leading-relaxed text-muted">{description}</p>
+        <p className="mt-2 max-w-[76ch] text-[13.5px] leading-relaxed text-muted">{description}</p>
       ) : null}
     </header>
   );
 }
 
+/*
+ * Round pills. Primary is keyed to --ink over --surface-raised rather than to
+ * a fixed black, so it inverts correctly: black on white in the light theme,
+ * white on black in the dark one, 21:1 and 18.4:1.
+ *
+ * Danger is the only button that carries colour, and it carries it as a fill
+ * rather than as a border, because the thing it does cannot be undone.
+ */
 const BUTTON_BASE =
-  "inline-flex items-center justify-center gap-1.5 rounded-[6px] border px-2.5 py-[5px] text-[12.5px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 rounded-full border px-3 py-[5px] text-[12.5px] font-semibold transition-colors ease-[var(--ease-soft)] disabled:cursor-not-allowed disabled:opacity-40";
 
 const BUTTON_VARIANTS = {
-  primary: "border-accent bg-accent text-[color:var(--accent-ink)] hover:bg-accent-hover hover:border-accent-hover",
-  secondary: "border-line bg-raised text-ink hover:bg-inset",
-  ghost: "border-transparent bg-transparent text-muted hover:bg-inset hover:text-ink",
-  danger: "border-critical/40 bg-critical-soft text-critical hover:border-critical",
+  primary:
+    "border-transparent bg-[color:var(--ink)] text-[color:var(--surface-raised)] hover:bg-[color:var(--ink-soft)]",
+  secondary: "border-line-strong bg-raised text-ink hover:border-[color:var(--ink)]",
+  ghost: "border-transparent bg-transparent text-muted hover:bg-sunken hover:text-ink",
+  danger:
+    "border-transparent bg-[color:var(--tone-danger-solid-bg)] text-[color:var(--tone-danger-solid-fg)] hover:opacity-90",
 } as const;
 
 export type ButtonVariant = keyof typeof BUTTON_VARIANTS;
@@ -328,10 +346,10 @@ export function Empty({
   action?: ReactNode;
 }) {
   return (
-    <div className="rounded-panel border border-dashed border-line-strong bg-sunken/50 px-5 py-8 text-center">
-      <p className="font-display text-[15px] font-semibold">{title}</p>
-      <p className="mx-auto mt-1.5 max-w-[56ch] text-[13px] leading-relaxed text-muted">{detail}</p>
-      {action ? <div className="mt-4 flex justify-center gap-2">{action}</div> : null}
+    <div className="rounded-panel border border-dashed border-line-strong bg-raised px-5 py-10 text-center">
+      <p className="font-display text-[16px] font-normal tracking-[0.015em]">{title}</p>
+      <p className="mx-auto mt-2 max-w-[56ch] text-[13px] leading-relaxed text-muted">{detail}</p>
+      {action ? <div className="mt-5 flex justify-center gap-2">{action}</div> : null}
     </div>
   );
 }
@@ -364,7 +382,7 @@ export function Th({
   return (
     <th
       scope="col"
-      className={`border-b border-line px-2.5 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.05em] text-faint ${
+      className={`font-display border-b border-line px-2.5 py-2 text-[9.5px] font-normal uppercase tracking-[0.14em] text-faint ${
         align === "right" ? "text-right" : align === "center" ? "text-center" : "text-left"
       } ${className}`}
     >
@@ -412,16 +430,29 @@ export function Meter({
   showValue?: boolean;
 }) {
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
-  const resolved: Tone =
-    tone ?? (pct >= 80 ? "positive" : pct >= 65 ? "accent" : pct >= 50 ? "info" : pct >= 35 ? "caution" : "critical");
-  const fill = {
-    neutral: "bg-line-strong",
-    accent: "bg-accent",
-    positive: "bg-positive",
-    caution: "bg-caution",
-    critical: "bg-critical",
-    info: "bg-info",
-  }[resolved];
+
+  /*
+   * Greyscale is a genuine sequential scale, so the bar's darkness carries the
+   * value as well as its length does. Adjacent steps keep 1.6:1 or better.
+   *
+   * The old version mapped the value onto five hues, so a low score came out
+   * red. That reading is gone deliberately: red is reserved for destructive
+   * acts and data loss, and a weak lead score is neither.
+   *
+   * A semantic tone no longer sets the fill either. Callers pass things like
+   * tone="positive" for an ideal-fit bar and tone="accent" for a weaker one,
+   * which under a grey ramp came out backwards on screen: the better score
+   * drew the paler bar. Darkness now always tracks the value. Only an explicit
+   * "critical" overrides it, because that is the one thing red is for.
+   */
+  const fill =
+    tone === "critical"
+      ? "bg-mark-danger"
+      : pct >= 80
+      ? "bg-[color:var(--seq-3)]"
+      : pct >= 50
+        ? "bg-[color:var(--seq-2)]"
+        : "bg-[color:var(--seq-1)]";
 
   return (
     <div
@@ -488,7 +519,7 @@ export function Notice({
   }[tone];
 
   return (
-    <div className={`relative overflow-hidden rounded-[8px] border ${border} ${bg} py-2.5 pl-3.5 pr-3`}>
+    <div className={`relative overflow-hidden rounded-card border ${border} ${bg} py-3 pl-4 pr-3.5`}>
       <Stripe tone={tone} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 max-w-[80ch]">
@@ -524,9 +555,9 @@ export function Field({
 }
 
 export const inputClass =
-  "w-full rounded-[6px] border border-line bg-raised px-2.5 py-[5px] text-[12.5px] text-ink placeholder:text-faint transition-colors focus:border-accent focus:outline-none focus-visible:outline-2 focus-visible:outline-accent";
+  "w-full rounded-control border border-line bg-raised px-3 py-[6px] text-[12.5px] text-ink placeholder:text-faint transition-colors focus:border-accent focus:outline-none focus-visible:outline-2 focus-visible:outline-accent";
 
-export const selectClass = `${inputClass} appearance-none bg-raised pr-7`;
+export const selectClass = `${inputClass} appearance-none bg-raised pr-8`;
 
 /** Definition row for record detail panels. */
 export function Detail({ label, children }: { label: string; children: ReactNode }) {

@@ -69,8 +69,10 @@ export function ViewSwitcher({
             key={v.kind}
             href={v.href}
             aria-current={on ? "page" : undefined}
-            className={`inline-flex items-center gap-1.5 rounded-[6px] px-2 py-[5px] text-[12.5px] font-medium transition-colors ${
-              on ? "bg-accent-soft text-accent" : "text-muted hover:bg-inset hover:text-ink"
+            className={`font-display inline-flex items-center gap-1.5 rounded-full px-2.5 py-[5px] text-[11px] uppercase tracking-[0.1em] transition-colors ${
+              on
+                ? "bg-[color:var(--ink)] text-[color:var(--surface-raised)]"
+                : "text-muted hover:bg-sunken hover:text-ink"
             }`}
           >
             {VIEW_ICONS[v.kind]}
@@ -100,7 +102,7 @@ export function Toolbar({
   meta?: ReactNode;
 }) {
   return (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-line bg-raised px-2 py-1.5">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-raised px-2 py-1.5">
       <div className="flex flex-wrap items-center gap-2">
         {views && active ? <ViewSwitcher views={views} active={active} /> : null}
         {meta ? <span className="text-[11.5px] text-faint">{meta}</span> : null}
@@ -119,8 +121,8 @@ export function ToolbarControl({
   children: ReactNode;
 }) {
   return (
-    <label className="inline-flex items-center gap-1.5 rounded-[6px] px-1.5 py-[3px] text-[12px] text-muted hover:bg-inset">
-      <span className="font-medium text-faint">{label}</span>
+    <label className="inline-flex items-center gap-1.5 rounded-control px-1.5 py-[3px] text-[12px] text-muted hover:bg-inset">
+      <span className="font-display text-[10px] uppercase tracking-[0.12em] text-faint">{label}</span>
       {children}
     </label>
   );
@@ -149,7 +151,7 @@ export function GroupSection({
   defaultOpen?: boolean;
 }) {
   return (
-    <details open={defaultOpen} className="group mb-2 rounded-[8px] border border-line bg-raised">
+    <details open={defaultOpen} className="group mb-2 rounded-card border border-line bg-raised">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 [&::-webkit-details-marker]:hidden">
         <svg
           viewBox="0 0 16 16"
@@ -198,7 +200,7 @@ export function BoardColumn({
   action?: ReactNode;
 }) {
   return (
-    <section className="flex w-[280px] shrink-0 flex-col rounded-[10px] bg-sunken p-2">
+    <section className="flex w-[280px] shrink-0 flex-col rounded-panel bg-sunken p-2">
       <header className="mb-2 flex items-center gap-2 px-1">
         <Badge tone={tone}>{title}</Badge>
         <span className="tnum text-[11.5px] font-semibold text-muted">{count}</span>
@@ -262,9 +264,9 @@ export function BoardCard({
 }) {
   const body = (
     <>
-      <span className={`block h-1 w-full rounded-t-[8px] ${PRIORITY_BAR[priority]}`} aria-hidden />
+      <span className={`block h-1 w-full rounded-t-card ${PRIORITY_BAR[priority]}`} aria-hidden />
       <div className="p-2.5">
-        <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.04em] text-faint">
+        <p className="font-display mb-1.5 text-[9.5px] uppercase tracking-[0.14em] text-faint">
           {priorityLabel ?? PRIORITY_LABEL[priority]}
         </p>
         <p className="text-[13px] font-semibold leading-snug">{title}</p>
@@ -283,7 +285,7 @@ export function BoardCard({
   );
 
   const shell =
-    "block overflow-hidden rounded-[8px] border border-line bg-raised shadow-[var(--shadow-card)] transition-all hover:border-line-strong hover:shadow-[var(--shadow-pop)]";
+    "block overflow-hidden rounded-card border border-line bg-raised shadow-[var(--shadow-card)] transition-all hover:border-line-strong hover:shadow-[var(--shadow-pop)]";
 
   return href ? (
     <Link href={href} className={shell}>
@@ -313,20 +315,20 @@ export function WorkloadCard({
 }) {
   const total = notDone + done;
   return (
-    <section className="rounded-[10px] border border-line bg-raised p-3">
+    <section className="rounded-panel border border-line bg-raised p-3">
       <header className="mb-3 flex items-center gap-2">
         <Avatar name={name} size={26} />
-        <span className="truncate text-[13px] font-semibold">{name}</span>
+        <span className="font-display truncate text-[12.5px] tracking-[0.02em]">{name}</span>
       </header>
       <div className="flex items-center justify-between gap-3">
         <div className="flex gap-4">
           <span>
-            <span className="tnum block font-display text-[20px] leading-none font-bold">{notDone}</span>
-            <span className="text-[10.5px] text-faint">Not done</span>
+            <span className="tnum block text-[20px] leading-none font-bold">{notDone}</span>
+            <span className="font-display text-[9.5px] uppercase tracking-[0.12em] text-faint">Not done</span>
           </span>
           <span>
-            <span className="tnum block font-display text-[20px] leading-none font-bold">{done}</span>
-            <span className="text-[10.5px] text-faint">Done</span>
+            <span className="tnum block text-[20px] leading-none font-bold">{done}</span>
+            <span className="font-display text-[9.5px] uppercase tracking-[0.12em] text-faint">Done</span>
           </span>
         </div>
         {total > 0 ? (

@@ -6,7 +6,13 @@ import { providersFor } from "@/lib/providers/registry";
 import { PageHeader } from "@/components/ui";
 import { LeadFinder } from "./lead-finder-client";
 
-export default async function LeadFinderPage() {
+export default async function LeadFinderPage({
+  searchParams,
+}: {
+  /** Carries a sentence typed on the home screen, so it is not retyped here. */
+  searchParams: Promise<{ prompt?: string }>;
+}) {
+  const { prompt } = await searchParams;
   const session = await requireSession();
   const db = await getDb();
 
@@ -28,6 +34,7 @@ export default async function LeadFinderPage() {
         lists={lists}
         canImport={can(session, CAPABILITIES.purchaseData)}
         hasExternalProvider={registry.hasExternalDataProvider()}
+        initialPrompt={prompt}
       />
     </>
   );

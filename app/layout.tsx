@@ -1,24 +1,38 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, IBM_Plex_Mono, Public_Sans } from "next/font/google";
+import { Inter } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const display = Bricolage_Grotesque({
+/*
+ * Retroica — the display face, used for every piece of chrome in the product:
+ * space names, page titles, section headings, column headers and figures.
+ *
+ * It cannot be the only face. The file carries 65 printable characters —
+ * A-Z, a-z, 0-9, space, comma and full stop — and nothing else. There is no
+ * £, %, &, apostrophe, hyphen, colon, slash, bracket or question mark in it,
+ * and this product is full of "£12,400", "63%", "SPF/DKIM/DMARC" and
+ * "don't send". Setting it as the body face would hand every one of those
+ * characters to a fallback mid-word.
+ *
+ * So the split is by content, not by taste: Retroica wherever the text is
+ * letters, digits and full stops, and Inter for running prose and data values.
+ * `fallback` puts Inter directly behind Retroica, so the few characters it
+ * lacks come from the face already in use rather than from Arial.
+ */
+const display = localFont({
+  src: "./fonts/Retroica.ttf",
   variable: "--font-display-loaded",
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: "400",
+  style: "normal",
   display: "swap",
+  fallback: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"],
+  adjustFontFallback: false,
 });
 
-const body = Public_Sans({
-  variable: "--font-body-loaded",
+/* The text face: full punctuation, currency, and tabular numerals for tables. */
+const text = Inter({
+  variable: "--font-text-loaded",
   subsets: ["latin"],
-  display: "swap",
-});
-
-const mono = IBM_Plex_Mono({
-  variable: "--font-mono-loaded",
-  subsets: ["latin"],
-  weight: ["400", "500"],
   display: "swap",
 });
 
@@ -30,7 +44,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-GB" className={`${display.variable} ${body.variable} ${mono.variable} h-full`}>
+    <html lang="en-GB" className={`${display.variable} ${text.variable} h-full`}>
       <body className="min-h-full">{children}</body>
     </html>
   );

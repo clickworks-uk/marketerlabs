@@ -36,7 +36,7 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
     <main className="mx-auto max-w-[62ch] px-5 py-10 sm:py-16">
       <header className="mb-6">
         <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">{profile.organisationName}</p>
-        <h1 className="mt-1 font-display text-[26px] leading-tight font-semibold">{profile.name}</h1>
+        <h1 className="mt-1 font-display text-[26px] leading-tight font-normal tracking-[0.015em]">{profile.name}</h1>
         <p className="mt-1.5 text-[14px] text-muted">
           {profile.durationMinutes} minutes with {profile.hostName ?? profile.organisationName}.
         </p>
@@ -44,7 +44,7 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
 
       {!profile.isActive ? (
         <div className="rounded-panel border border-line bg-raised p-6">
-          <h2 className="font-display text-[17px] font-semibold">This booking link is paused</h2>
+          <h2 className="font-display text-[17px] font-normal tracking-[0.015em]">This booking link is paused</h2>
           <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
             Reply to the email you received and {profile.hostName ?? "the sender"} will arrange a time with you
             directly.

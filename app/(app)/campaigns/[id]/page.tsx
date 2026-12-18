@@ -249,7 +249,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           {variants.length > 1 && (
             <Card>
               <CardHeader
-                title="A/B results"
+                title="Split test results"
                 description="A variant is only called ahead once it has enough volume for the difference to mean anything."
               />
               <TableWrap>

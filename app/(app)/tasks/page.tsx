@@ -149,7 +149,7 @@ export default async function TasksPage({
                     owners={task.assignedTo ? [task.assignedTo] : []}
                     meta={
                       <span className="flex flex-wrap items-center gap-1">
-                        <Badge tone="neutral" soft>
+                        <Badge tone="neutral">
                           {humanise(task.kind)}
                         </Badge>
                         {task.createdByAgent ? <Badge tone="info">agent</Badge> : null}

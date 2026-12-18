@@ -34,13 +34,16 @@ export function LeadFinder({
   lists,
   canImport,
   hasExternalProvider,
+  initialPrompt,
 }: {
   lists: { id: string; name: string }[];
   canImport: boolean;
   hasExternalProvider: boolean;
+  /** A sentence typed on the home screen. Arrives unrun: the user still presses search. */
+  initialPrompt?: string;
 }) {
   const [mode, setMode] = useState<"prompt" | "filters">("prompt");
-  const [prompt, setPrompt] = useState(EXAMPLES[0]);
+  const [prompt, setPrompt] = useState(initialPrompt?.trim() || EXAMPLES[0]);
   const [searchState, runSearch, searching] = useActionState<ActionState, FormData>(searchProspects, {});
   const [importState, runImport, importing] = useActionState<ActionState, FormData>(importProspects, {});
   const [saveState, runSave] = useActionState<ActionState, FormData>(saveSearchAction, {});
@@ -75,14 +78,14 @@ export function LeadFinder({
           <button
             type="button"
             onClick={() => setMode("prompt")}
-            className={`flex-1 rounded-[4px] px-3 py-1.5 ${mode === "prompt" ? "bg-raised shadow-[var(--shadow-card)]" : "text-muted hover:text-ink"}`}
+            className={`flex-1 rounded-full px-3 py-1.5 ${mode === "prompt" ? "bg-raised shadow-[var(--shadow-card)]" : "text-muted hover:text-ink"}`}
           >
             Describe who you want
           </button>
           <button
             type="button"
             onClick={() => setMode("filters")}
-            className={`flex-1 rounded-[4px] px-3 py-1.5 ${mode === "filters" ? "bg-raised shadow-[var(--shadow-card)]" : "text-muted hover:text-ink"}`}
+            className={`flex-1 rounded-full px-3 py-1.5 ${mode === "filters" ? "bg-raised shadow-[var(--shadow-card)]" : "text-muted hover:text-ink"}`}
           >
             Set filters by hand
           </button>
