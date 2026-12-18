@@ -163,7 +163,7 @@ export function GroupSection({
           <path d="M6 3.5 10.5 8 6 12.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
         <Badge tone={tone}>{title}</Badge>
-        <span className="tnum text-[11.5px] font-semibold text-muted">{count}</span>
+        <span className="font-display text-[12px] text-muted">{count}</span>
         {summary ? <span className="ml-auto text-[11.5px] text-faint">{summary}</span> : null}
       </summary>
       <div className="border-t border-line">{children}</div>
@@ -203,7 +203,7 @@ export function BoardColumn({
     <section className="flex w-[280px] shrink-0 flex-col rounded-panel bg-sunken p-2">
       <header className="mb-2 flex items-center gap-2 px-1">
         <Badge tone={tone}>{title}</Badge>
-        <span className="tnum text-[11.5px] font-semibold text-muted">{count}</span>
+        <span className="font-display text-[12px] text-muted">{count}</span>
         {subtitle ? <span className="ml-auto truncate text-[11px] text-faint">{subtitle}</span> : null}
       </header>
       <div className="flex flex-col gap-2">{children}</div>
@@ -323,11 +323,11 @@ export function WorkloadCard({
       <div className="flex items-center justify-between gap-3">
         <div className="flex gap-4">
           <span>
-            <span className="tnum block text-[20px] leading-none font-bold">{notDone}</span>
+            <span className="font-display block text-[22px] leading-none">{notDone}</span>
             <span className="font-display text-[9.5px] uppercase tracking-[0.12em] text-faint">Not done</span>
           </span>
           <span>
-            <span className="tnum block text-[20px] leading-none font-bold">{done}</span>
+            <span className="font-display block text-[22px] leading-none">{done}</span>
             <span className="font-display text-[9.5px] uppercase tracking-[0.12em] text-faint">Done</span>
           </span>
         </div>

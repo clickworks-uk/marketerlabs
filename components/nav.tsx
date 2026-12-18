@@ -226,7 +226,7 @@ export function Sidebar({
             className="flex items-center justify-between gap-2 rounded-control border border-line px-2.5 py-[7px] transition-colors hover:border-line-strong"
           >
             <span className="font-display text-[9.5px] uppercase tracking-[0.14em] text-faint">Credits</span>
-            <span className="tnum text-[12px] font-semibold">{new Intl.NumberFormat("en-GB").format(credits)}</span>
+            <span className="font-display text-[12.5px]">{new Intl.NumberFormat("en-GB").format(credits)}</span>
           </Link>
         </div>
 
@@ -325,7 +325,7 @@ function SpaceMark({ label, filled }: { label: string; filled: boolean }) {
 function Count({ n, inverted = false }: { n: number; inverted?: boolean }) {
   return (
     <span
-      className={`tnum shrink-0 rounded-full px-1.5 py-[1px] text-[9.5px] font-semibold ${
+      className={`font-display shrink-0 rounded-full px-1.5 py-[1px] text-[10px] ${
         inverted
           ? "bg-[color:var(--surface-raised)] text-[color:var(--ink)]"
           : "bg-[color:var(--ink)] text-[color:var(--surface-raised)]"

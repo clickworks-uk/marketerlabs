@@ -171,7 +171,7 @@ export function Donut({
           strokeDashoffset={circumference * (1 - clamped)}
         />
       </svg>
-      <span className="tnum absolute text-[10px] font-bold">{Math.round(clamped * 100)}%</span>
+      <span className="font-display absolute text-[10.5px]">{Math.round(clamped * 100)}%</span>
     </span>
   );
 }
@@ -255,8 +255,22 @@ export function Stat({
     >
       {tone !== "neutral" ? <Stripe tone={tone} /> : null}
       <p className="font-display text-[10px] leading-none font-normal tracking-[0.14em] text-faint uppercase">{label}</p>
-      {/* The figure stays in the text face: Retroica has no £ or % glyph. */}
-      <p className={`tnum mt-2.5 text-[25px] leading-none font-semibold tracking-[-0.02em] ${valueTone}`}>{value}</p>
+      {/*
+       * Retroica carries the figure. Two things follow from the file itself.
+       *
+       * It has no £ or % glyph, so those single characters come from Inter,
+       * which sits directly behind it in the stack — a visible change of face
+       * mid-figure, accepted deliberately.
+       *
+       * Its digits are proportional: 1 is 420 units against 0 at 749, and with
+       * 68 glyphs there is no tabular alternate set, so font-variant-numeric
+       * cannot square them. That is harmless for one figure standing alone,
+       * and is exactly why table columns keep the text face instead.
+       *
+       * Set two pixels larger than the text face was, because a 700 cap height
+       * on a 1000 em renders visually smaller at the same size.
+       */}
+      <p className={`font-display mt-2.5 text-[27px] leading-none tracking-[0.01em] ${valueTone}`}>{value}</p>
       {sub ? <p className="mt-2 text-[11.5px] leading-snug text-muted">{sub}</p> : null}
     </div>
   );
@@ -466,7 +480,7 @@ export function Meter({
       <div className="h-1.5 w-full min-w-[48px] overflow-hidden rounded-full bg-inset">
         <div className={`h-full rounded-full ${fill}`} style={{ width: `${pct}%` }} />
       </div>
-      {showValue ? <span className="tnum shrink-0 text-[12px] font-semibold">{Math.round(value)}</span> : null}
+      {showValue ? <span className="font-display shrink-0 text-[12.5px]">{Math.round(value)}</span> : null}
     </div>
   );
 }

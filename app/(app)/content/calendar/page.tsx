@@ -42,22 +42,22 @@ export default async function CalendarPage() {
 
       <div className="mb-4 grid gap-3 sm:grid-cols-4">
         <div className="rounded-card border border-line bg-raised p-3">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-faint">Scheduled</p>
-          <p className="tnum mt-1 text-[22px] leading-none font-semibold">{formatNumber(scheduled.length)}</p>
+          <p className="font-display text-[9.5px] uppercase tracking-[0.14em] text-faint">Scheduled</p>
+          <p className="font-display mt-1 text-[24px] leading-none">{formatNumber(scheduled.length)}</p>
         </div>
         <div className="rounded-card border border-line bg-raised p-3">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-faint">Past its date</p>
-          <p className={`tnum mt-1 text-[22px] leading-none font-semibold ${overdue.length ? "text-caution" : ""}`}>
+          <p className="font-display text-[9.5px] uppercase tracking-[0.14em] text-faint">Past its date</p>
+          <p className={`font-display mt-1 text-[24px] leading-none ${overdue.length ? "text-caution" : ""}`}>
             {formatNumber(overdue.length)}
           </p>
         </div>
         <div className="rounded-card border border-line bg-raised p-3">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-faint">No date</p>
-          <p className="tnum mt-1 text-[22px] leading-none font-semibold">{formatNumber(unscheduled.length)}</p>
+          <p className="font-display text-[9.5px] uppercase tracking-[0.14em] text-faint">No date</p>
+          <p className="font-display mt-1 text-[24px] leading-none">{formatNumber(unscheduled.length)}</p>
         </div>
         <div className="rounded-card border border-line bg-raised p-3">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-faint">Published</p>
-          <p className="tnum mt-1 text-[22px] leading-none font-semibold text-positive">
+          <p className="font-display text-[9.5px] uppercase tracking-[0.14em] text-faint">Published</p>
+          <p className="font-display mt-1 text-[24px] leading-none text-positive">
             {formatNumber(published.length)}
           </p>
         </div>
