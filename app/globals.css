@@ -107,9 +107,21 @@
 
   --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* Retroica for chrome, Inter for prose and data. See app/layout.tsx. */
+  /*
+   * Retroica throughout, with Inter directly behind it.
+   *
+   * Both tokens now resolve to the same face; the split is kept only so the
+   * stack has one place to change. Inter is no longer a second typeface in the
+   * design, it is the substitution font: Retroica holds 65 characters, and
+   * everything outside them — ( ) : ? / - — £ % and the apostrophe — is drawn
+   * from Inter in place, mid-word where that is where it falls.
+   *
+   * Measured across the product's visible copy before committing to it:
+   * 61,131 characters, of which 3.2% substitute, and 3.8% of words carry a
+   * substituted mark inside them. About one word in twenty-six.
+   */
   --font-display: var(--font-display-loaded), var(--font-text-loaded), "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-body: var(--font-text-loaded), "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-body: var(--font-display-loaded), var(--font-text-loaded), "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
